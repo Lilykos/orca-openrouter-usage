@@ -97,8 +97,12 @@ const views = [
   ['new account (usage)', 'dark,new', ['No models', 'No recent spend']],
   ['new account (keys)', 'dark,new,tab=keys', ['No API keys']],
   ['offline', 'dark,offline', ["Couldn't load your usage"]],
-  ['DeepSeek card with a saved key', 'dark,deepseek', ['DeepSeek', '$12.50 left · $0.90 today']],
-  ['DeepSeek card opened', 'dark,deepseek,open', ['Balance', 'Spent today', 'Days left', 'Topped up', 'Top up', 'balance only']],
+  ['DeepSeek card with a saved key', 'dark,deepseek', ['DeepSeek', '$12.50 left · ≈$0.90 today', 'Today · both accounts', 'DeepSeek ≈$0.90', '· OpenRouter']],
+  ['DeepSeek card opened', 'dark,deepseek,open', ['Balance', 'Spent today', 'Days left', 'Topped up', 'Top up', 'only shares your balance', 'Balance, last']],
+  ['DeepSeek in the banner', 'dark,deepseek', ['DeepSeek $12.50 · 10 d']],
+  ['keys labelled by agent', 'dark,tab=keys,agents', ['Claude Code', 'Codex', 'n8n', 'Not labelled']],
+  ['keys with no labels hint at it', 'dark,tab=keys', ['set “Used by”']],
+  ['Usage invites a DeepSeek key', 'dark', ['Track DeepSeek too', 'Add key']],
   ['DeepSeek low warning', 'light,deepseek-low', ['DeepSeek has about 2 days left']],
 ]
 // Seeds the panel's remembered range/measure in a temp copy, since the hash only picks tab and state.
@@ -217,7 +221,7 @@ try {
     await click('[data-act="disconnect-ask"]');
     check('Disconnect asks for confirmation first', !!$('[data-act="disconnect-yes"]'));
     await click('[data-act="disconnect-no"]');
-    check('cancelling keeps the connection', !$('[data-act="disconnect-yes"]') && /Connected with a management key/.test(txt()));
+    check('cancelling keeps the connection', !$('[data-act="disconnect-yes"]') && /reads credits, activity and keys/.test(txt()));
     const toggle = $('[data-set="statusBar"]');
     check('the status bar has one switch and no content picker', !!toggle && !document.querySelector('select[data-set="statusBarContent"]'));
   `))
@@ -343,18 +347,23 @@ try {
     await click('[data-act="tab"][data-val="usage"]');
     check('without a DeepSeek key there is no DeepSeek card', !$('#h-ds') && !/DeepSeek/.test($('.warns') ? $('.warns').innerText : ''));
     await click('[data-act="tab"][data-val="settings"]');
-    check('Settings offers DeepSeek as optional', /DeepSeek · optional/.test(txt()));
+    check('Settings offers DeepSeek as optional', /DeepSeek/.test(txt()) && /Not connected/.test(txt()) && /Optional\./.test(txt()));
     await click('[data-act="ds-add"]');
     $('#ds-key').value = 'bad'; await click('[data-act="ds-save"]'); await wait(600);
     check('a rejected DeepSeek key shows its error', /DeepSeek rejected this key/.test(txt()) && !!$('#ds-key'));
     $('#ds-key').value = 'sk-good-deepseek-key'; await click('[data-act="ds-save"]'); await wait(900);
-    check('a saved DeepSeek key is shown by name, not by key', /Connected to DeepSeek/.test(txt()) && !/sk-…/.test(txt()) && !/sk-or-v1/.test(txt()));
+    check('a saved DeepSeek key is shown by name, not by key', /Connected to DeepSeek/.test(txt()) && !/sk-good-deepseek-key/.test(txt()) && /Connected/.test(txt()));
     await click('[data-act="ds-test"]'); await wait(700);
     check('DeepSeek has its own Test connection', /balance updated/.test(txt()));
     await click('[data-act="tab"][data-val="usage"]');
-    check('and its balance card appears on Usage, closed with a summary', !!$('#h-ds') && /\\$12.50 left/.test($('#h-ds').closest('section').innerText) && !$('#b-ds'));
+    check('and its balance card appears on Usage, open, with a summary', !!$('#h-ds') && /\\$12.50 left/.test($('#h-ds').closest('section').innerText) && !!$('#b-ds') && /Spent today/.test($('#b-ds').innerText) && /Days left/.test($('#b-ds').innerText));
+    check('with a balance line and a visible explanation', !!$('#b-ds .ds-spark') && /only shares your balance/.test($('#b-ds').innerText));
+    check('the banner carries a DeepSeek chip and Today adds both accounts', /DeepSeek \\$12.50/.test($('.bn-chip').innerText) && /both accounts/.test(txt()) && !$('.dshint'));
     await click('[data-act="toggle"][data-val="ds"]');
-    check('its arrow opens balance, spent today and days left', /Spent today/.test($('#b-ds').innerText) && /Days left/.test($('#b-ds').innerText));
+    check('its arrow folds the card and brings it back', !$('#b-ds'));
+    await click('[data-act="toggle"][data-val="ds"]');
+    await click('[data-act="goto-ds"]');
+    check('the banner chip opens the card', !!$('#b-ds'));
     await click('[data-act="tab"][data-val="settings"]');
     await click('[data-act="ds-remove"]');
     check('removing the DeepSeek key asks first', !!$('[data-act="ds-remove-yes"]'));
@@ -388,6 +397,36 @@ try {
       await click('[data-act="tab"][data-val="usage"]'); await wait(800);
       check('setting the monthly budget to zero hides progress', !$('[aria-label="Monthly budget used"]'));
     }
+  `))
+  report(drive('dark', `
+    localStorage.clear();
+    check('Usage offers DeepSeek once, with the form one click away', !!$('.dshint') && !$('#ds-key'));
+    await click('[data-act="ds-hint-open"]');
+    check('Add key opens the key form inside the hint', !!$('.dshint #ds-key'));
+    $('#ds-key').value = 'bad'; await click('[data-act="ds-save"]'); await wait(700);
+    check('a rejected key keeps the form open with its reason', !!$('.dshint #ds-key') && /rejected/.test($('.dshint').innerText));
+    $('#ds-key').value = 'sk-good-deepseek-key'; await click('[data-act="ds-save"]'); await wait(1200);
+    check('a good key replaces the hint with the DeepSeek card, no trip to Settings', !$('.dshint') && !!$('#b-ds') && /Both accounts|both accounts/.test(txt()) && !!$('.bn-chip'));
+  `))
+  report(drive('dark', `
+    localStorage.clear();
+    await click('[data-act="ds-hint-dismiss"]');
+    check('Not now hides the hint', !$('.dshint'));
+    check('and Settings still offers the key', await (async () => { await click('[data-act="tab"][data-val="settings"]'); return !!$('[data-act="ds-add"]'); })());
+  `))
+  report(drive('dark,tab=keys,agents', `
+    localStorage.clear(); await wait(1500);
+    check('Keys groups spend by agent', !!$('.abar') && /Claude Code/.test($('.alist').innerText) && /Not labelled/.test($('.alist').innerText));
+    const row = [...document.querySelectorAll('.kitem')].find((li) => /laptop-cli/.test(li.innerText));
+    check('a labelled key shows its agent', /Codex/.test(row.querySelector('.kmeta').innerText));
+    row.querySelector('[data-act="key"]').click(); await wait(150);
+    const inp = document.querySelector('[data-agent]');
+    check('a key opens with a Used by field holding its label', !!inp && inp.value === 'Codex');
+    inp.value = 'Cursor'; inp.dispatchEvent(new Event('change', { bubbles: true })); await wait(700);
+    check('changing it moves the key to the new agent', /Cursor/.test($('.alist').innerText) && !/Codex/.test($('.alist').innerText));
+    const inp2 = document.querySelector('[data-agent]');
+    inp2.value = ''; inp2.dispatchEvent(new Event('change', { bubbles: true })); await wait(700);
+    check('clearing it makes the key unlabelled again', !/Cursor/.test($('.alist').innerText));
   `))
 } catch (e) {
   fail(`behaviour run: ${e.message}`)

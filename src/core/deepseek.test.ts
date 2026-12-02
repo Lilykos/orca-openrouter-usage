@@ -1,5 +1,5 @@
 import { test, assert } from 'orca/testing'
-import { DeepSeekError, addSnapshots, burnPerDay, getBalance, maskKey, parseBalance, spentSince } from './deepseek'
+import { DeepSeekError, addSnapshots, balanceHistory, burnPerDay, getBalance, maskKey, parseBalance, spentSince } from './deepseek'
 
 const H = 3_600_000
 const D = 24 * H
@@ -75,3 +75,14 @@ test('spent today counts drops since midnight from the last reading before it, i
   assert.equal(spentSince(snaps.slice(0, 1), 'USD', midnight), null) // no reading today yet
 })
 
+
+test('balanceHistory lists one currency oldest first and thins long runs, keeping both ends', () => {
+  const snaps = Array.from({ length: 200 }, (_, i) => ({ t: NOW - (200 - i) * H, currency: 'USD', total: 100 - i * 0.1 }))
+  snaps.push({ t: NOW, currency: 'CNY', total: 5 })
+  const h = balanceHistory(snaps, 'USD')
+  assert.equal(h.length, 48)
+  assert.equal(h[0].total, 100)
+  assert.equal(h[47].total, snaps[199].total)
+  assert.ok(h.every((p, i) => i === 0 || p.t > h[i - 1].t))
+  assert.deepEqual(balanceHistory([{ t: NOW, currency: 'USD', total: 3 }], 'USD'), [{ t: NOW, total: 3 }])
+})

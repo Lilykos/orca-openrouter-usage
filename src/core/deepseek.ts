@@ -142,6 +142,15 @@ export function spentSince(snapshots: DeepSeekSnapshot[], currency: string, sinc
   return spent
 }
 
+/** One currency's readings, oldest first, thinned to at most `max` points (always keeping the first and last). */
+export function balanceHistory(snapshots: DeepSeekSnapshot[], currency: string, max = 48): { t: number; total: number }[] {
+  const pts = snapshots.filter((s) => s.currency === currency).sort((a, b) => a.t - b.t).map((s) => ({ t: s.t, total: s.total }))
+  if (pts.length <= max) return pts
+  const out: { t: number; total: number }[] = []
+  for (let i = 0; i < max; i++) out.push(pts[Math.round((i * (pts.length - 1)) / (max - 1))])
+  return out
+}
+
 /** Masks a key for display: its prefix and last four characters only. */
 export function maskKey(key: string): string {
   const k = key.trim()

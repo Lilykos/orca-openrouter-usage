@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "openrouter-usage",
   "name": "OpenRouter Usage",
-  "version": "1.4.0",
-  "description": "Track OpenRouter credits and runway in your Orca sidebar: spend and tokens by day, model and token mix, a 26-week activity heatmap, spend and limits per API key, budgets with closable warnings, CSV exports and today's spend in the status bar. Add an optional DeepSeek key to see its balance, today's spend and days left; read-only, and your keys stay in Orca's encrypted secret store.",
+  "version": "1.5.0",
+  "description": "Track OpenRouter credits and runway in your Orca sidebar: spend and tokens by day, model and token mix, a 26-week activity heatmap, spend and limits per API key, spend by agent, budgets with closable warnings, CSV exports and today's spend in the status bar. Add an optional DeepSeek key to see its balance, today's spend and days left beside OpenRouter's; read-only, and your keys stay in Orca's encrypted secret store.",
   "author": {
     "name": "Lilykos",
     "url": "https://github.com/Lilykos"
@@ -37,20 +37,20 @@
     },
     {
       "path": "images/screenshot-keys.png",
-      "alt": "Keys in light mode with its own 7-day, 30-day and all-time switch, $41.61 across six active keys, limit meters, and Near limit and Expires badges",
-      "caption": "Every key, with its own range",
+      "alt": "Keys in light mode: spend by agent (n8n, Claude Code, Codex) as a stacked bar, then each key with its agent label, limit meter and Near limit or Expires badge",
+      "caption": "Every key, and the agent behind it",
       "theme": "light"
     },
     {
       "path": "images/screenshot-deepseek.png",
-      "alt": "Usage in light mode with the DeepSeek card open: $12.50 balance, $0.90 spent today and 10 days left, above the spend chart",
-      "caption": "DeepSeek balance too",
+      "alt": "Usage in light mode: a DeepSeek chip in the banner, Today adding both accounts ($1.32), and the DeepSeek card with balance, spent today, days left and a trend",
+      "caption": "OpenRouter and DeepSeek side by side",
       "theme": "light"
     },
     {
       "path": "images/screenshot-settings.png",
-      "alt": "Settings in light mode with a vivid teal banner: OpenRouter connected, DeepSeek optional, colour and Vivid beside a live preview, and alerts and budgets",
-      "caption": "Your key, your rules",
+      "alt": "Settings in light mode with OpenRouter and DeepSeek listed as connected accounts, a vivid teal banner with a live preview, and alerts and budgets",
+      "caption": "Two accounts, your rules",
       "theme": "light"
     }
   ],

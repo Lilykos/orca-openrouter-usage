@@ -29,6 +29,7 @@
   --warn: #f2b84b; --warn-mark: #c98500; --warn-bg: #261d0c; --warn-line: #4a3711;
   --danger-bg: #2b1515; --ok: #4cc38a; --neutral-bg: color-mix(in srgb, var(--fg) 9%, var(--bg));
   --focus: #5598e7;
+  --ds: #2fb8a6;
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.35);
 }
 html.light {
@@ -50,6 +51,7 @@ html.light {
   --warn: #a35f00; --warn-mark: #eda100; --warn-bg: #fdf4e3; --warn-line: #f3dcae;
   --danger-bg: #fdeceb; --ok: #1b8a5a;
   --focus: #2a78d6;
+  --ds: #14867a;
   --shadow: 0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.08);
 }
 
@@ -355,6 +357,51 @@ html:not(.light) .kav { color: hsl(var(--h) 70% 72%); background: hsl(var(--h) 5
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------- accounts: OpenRouter and DeepSeek share one visual language ---------- */
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.dot.ds { background: var(--ds); }
+.bn-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
+.bn-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--bn-line); background: var(--bn-btn); color: var(--bn-fg); border-radius: 999px; padding: 0 9px; min-height: 22px; font-size: 11.5px; font-weight: 500; cursor: pointer; font-variant-numeric: tabular-nums; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bn-chip:hover { background: color-mix(in srgb, var(--bn-fg) 16%, transparent); }
+.bn-chip .dot { background: #5eead4; }
+.bn-chip.warn { color: #ffd27a; border-color: rgba(242,184,75,.5); }
+.pair .split { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.pair .split + .split { margin-top: 1px; }
+.pair .s.sp { margin-top: 2px; }
+.ds-spark-h { display: flex; justify-content: space-between; gap: 8px; margin: 10px 0 2px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ds-spark { display: block; width: 100%; height: 32px; overflow: visible; }
+.ds-spark .area { fill: color-mix(in srgb, var(--ds) 14%, transparent); stroke: none; }
+.ds-spark .line { fill: none; stroke: var(--ds); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.ds-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.ds-av, .prov-av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.ds-av.ds, .prov-av.ds { color: var(--ds); background: color-mix(in srgb, var(--ds) 16%, transparent); }
+.prov-av.off { color: var(--muted); background: var(--neutral-bg); }
+.dshint { border: 1px dashed var(--border); border-radius: 10px; padding: 10px 8px 10px 12px; }
+.dh-row { display: flex; align-items: center; gap: 10px; }
+.dh-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12px; color: var(--muted); }
+.dh-t b { color: var(--fg); font-size: 13px; font-weight: 600; }
+.dshint .keyform { padding: 10px 4px 2px 0; }
+.dshint .x { align-self: flex-start; }
+.conn.prov { align-items: start; padding-bottom: 8px; }
+.conn .pn { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.conn .pn b { font-weight: 600; font-size: 13px; color: var(--fg); }
+.conn .pd { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.badge.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.badge.agent { color: var(--fg-2); }
+.abar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin: 8px 0 8px; background: transparent; }
+.abar i { display: block; height: 100%; min-width: 3px; }
+.alist { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.alist li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 38px; gap: 8px; align-items: center; font-size: 12.5px; }
+.alist .sw { width: 8px; height: 8px; border-radius: 2px; }
+.alist .an { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alist .an.none { color: var(--muted); }
+.alist .av { font-variant-numeric: tabular-nums; font-weight: 500; }
+.alist .ap { color: var(--muted); text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+.kagent { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 10px; }
+.kagent .k { font-size: 11.5px; color: var(--muted); }
+.kagent input { height: 26px; border: 1px solid var(--border); border-radius: 6px; background: var(--field); color: var(--fg); padding: 0 8px; font-size: 12.5px; width: 100%; min-width: 0; }
+.ahint { margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -429,11 +476,14 @@ const state = {
   dsAddOpen: false,
   dsMsg: null,             // { ok, text }
   dsConfirm: false,
+  dsChecked: false,        // the DeepSeek account has been asked for at least once
+  dsInline: false,         // the add-a-key form inside the Usage hint is open
+  dsHintDismissed: false,  // the person closed the Usage hint for good
   dsBusy: false,
   dsTest: null,            // { ok: true } | { ok: false, error }
   smallKeys: false,        // show the keys under 1% of spend           // key hash whose details are open
   heatFocus: null,
-  open: { mix: false, heat: false, inactive: false, ds: false }   // collapsible Usage sections; closed until opened, then remembered
+  open: { mix: false, heat: false, inactive: false, ds: true }   // collapsible Usage sections; closed until opened, then remembered
 };
 
 let reqSeq = 0;
@@ -442,6 +492,8 @@ let lastAutoAt = 0;
 const AUTO_STALE_MS = 2 * 60e3;
 const AUTO_GAP_MS = 30e3;
 let dismissed = new Set();
+const pendingAgents = new Map();  // key hash -> label being saved
+
 let devHook = null;           // dev preview only: a state to show once the first report is in
 
 /* ---------- helpers ---------- */
@@ -518,7 +570,8 @@ function loadPrefs() {
     if (RANGES.some(([v]) => v === p.keysRange)) state.keysRange = p.keysRange;
     if (MEASURES.some(([v]) => v === p.measure)) state.measure = p.measure;
     if (TABS.some(([id]) => id === p.tab)) state.tab = p.tab;
-    if (p.open && typeof p.open === 'object') state.open = { mix: p.open.mix === true, heat: p.open.heat === true, inactive: p.open.inactive === true, ds: p.open.ds === true };
+    if (p.open && typeof p.open === 'object') state.open = { mix: p.open.mix === true, heat: p.open.heat === true, inactive: p.open.inactive === true, ds: p.open.ds !== false };
+    state.dsHintDismissed = p.dsHint === true;
   } catch (e) { /* storage unavailable: defaults */ }
   try {
     const d = JSON.parse(localStorage.getItem(DISMISS_KEY) || '[]');
@@ -526,7 +579,7 @@ function loadPrefs() {
   } catch (e) { /* storage unavailable: show every warning */ }
 }
 function savePrefs() {
-  try { localStorage.setItem(PREF_KEY, JSON.stringify({ range: state.range, keysRange: state.keysRange, measure: state.measure, tab: state.tab, open: state.open })); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(PREF_KEY, JSON.stringify({ range: state.range, keysRange: state.keysRange, measure: state.measure, tab: state.tab, open: state.open, dsHint: state.dsHintDismissed })); } catch (e) { /* ignore */ }
 }
 function saveDismissed() {
   try { localStorage.setItem(DISMISS_KEY, JSON.stringify([...dismissed].slice(-200))); } catch (e) { /* ignore */ }
@@ -556,6 +609,12 @@ function runwayShort(rep) {
   const b = rep.balance;
   return (b.daysLeft != null && b.daysLeft <= 3) || (lowOf() > 0 && b.remaining < lowOf());
 }
+// The USD DeepSeek balance, when a DeepSeek account is saved; only dollars can be added to OpenRouter's.
+const dsUsd = () => { const ds = state.ds; return (ds && ds.balances.find((b) => b.currency === 'USD')) || null; };
+const AGENT_NAMES = ['Claude Code', 'Codex', 'Cursor', 'Gemini CLI', 'OpenCode', 'Copilot', 'Droid', 'Kimi', 'Aider', 'n8n', 'CI'];
+// Hues that stay clear of red and amber, which the panel keeps for warnings.
+const AGENT_HUES = [265, 165, 215, 300, 190, 95, 330, 245];
+const agentHue = (name) => { let h = 7; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 997; return AGENT_HUES[h % AGENT_HUES.length]; };
 const keyName = (k) => k.name || k.label || String(k.hash || '').slice(0, 8) || 'Unnamed key';
 const keySpend = (k, range) => (k.spendByRange ? k.spendByRange[range] : k.spend);
 const RESET = { daily: 'daily', weekly: 'weekly', monthly: 'monthly' };
@@ -661,13 +720,29 @@ function bannerHtml(preview) {
       ? `At ${money(b.burnPerDay)} a day, the average of the last 7 days`
       : `About ${n} day${n === 1 ? '' : 's'} left at ${money(b.burnPerDay)} a day`;
   }
+  const chip = preview ? '' : bannerDsChip();
   const btn = `<button type="button" class="btn" data-act="add-credits"${preview ? ' tabindex="-1"' : ' data-fk="add-credits"'}>Add credits ${ICON.ext}</button>`;
   return `<section class="banner ${bannerClass()}${warn ? ' warn' : ''}${preview ? ' bn-preview" aria-hidden="true"' : '" aria-label="Credits"'}>${MOTIF}
     <div class="bn-top">${preview ? '<div class="bn-title">OpenRouter Usage</div>' : '<h1 class="bn-title">OpenRouter Usage</h1>'}${btn}</div>
     <div class="bn-label">Credits left</div>
     <div class="hero-num">${esc(whole)}${cents ? `<span class="c">.${esc(cents)}</span>` : ''}</div>
-    <div class="hero-sub">${warn ? ICON.warn : ''}${esc(sub)}</div>
+    <div class="bn-bottom"><div class="hero-sub">${warn ? ICON.warn : ''}${esc(sub)}</div>${chip}</div>
   </section>`;
+}
+
+// A small DeepSeek line in the banner, so both balances are in view without opening anything.
+function bannerDsChip() {
+  const ds = state.ds;
+  if (!ds) return '';
+  const b = ds.balances[0];
+  let text, warn = false;
+  if (ds.authFailed) { text = 'DeepSeek · key rejected'; warn = true; }
+  else if (!b) return '';
+  else {
+    warn = ds.available === false || (b.daysLeft != null && b.daysLeft <= 3);
+    text = 'DeepSeek ' + cur(b.total, b.currency) + (b.daysLeft != null ? ' · ' + Math.max(0, Math.round(b.daysLeft)) + ' d' : '');
+  }
+  return `<button type="button" class="bn-chip${warn ? ' warn' : ''}" data-act="goto-ds" data-fk="goto-ds" title="Show the DeepSeek card"><i class="dot" aria-hidden="true"></i>${esc(text)}</button>`;
 }
 
 function warningsHtml() {
@@ -712,10 +787,18 @@ function todayMonthHtml(rep) {
       <div class="row"><span>Budget ${esc(money(budget))}</span><span>${proj != null ? 'pace ' + esc(money(proj)) + ' · ' : ''}${over ? 'over budget' : 'within budget'}</span></div>
     </div>`;
   }
+  // With a DeepSeek balance in dollars, Today adds both accounts (the status bar does the same) and says so.
+  const du = dsUsd();
+  const dsToday = du && du.spentToday != null ? du.spentToday : null;
+  const both = dsToday != null;
+  const todaySub = both
+    ? `<div class="s sp"><span class="split"><i class="dot" aria-hidden="true"></i>OpenRouter ${esc(money(t.today))}</span><span class="split"><i class="dot ds" aria-hidden="true"></i>DeepSeek ≈${esc(money(dsToday))}</span></div>`
+    : '<div class="s">so far · UTC day</div>';
+  const tip = `Approximate: OpenRouter's comes from your key totals${both ? " and DeepSeek's from its balance dropping" : ''}. Days follow UTC; for you a new day starts at ${utcDayStartLocal()}.`;
   return `<section aria-label="Today and this month">
     <div class="pair">
-      <div title="Approximate: computed from your key totals. Days follow UTC; for you a new day starts at ${esc(utcDayStartLocal())}."><div class="label">Today</div><div class="v">${esc(money(t.today))}</div><div class="s">so far · UTC day</div></div>
-      <div><div class="label">${month}</div><div class="v">${esc(money(t.monthToDate))}</div><div class="s">${t.monthProjected != null ? 'on pace for ~' + esc(money(t.monthProjected)) : 'so far, UTC month'}</div></div>
+      <div title="${esc(tip)}"><div class="label">${both ? 'Today · both accounts' : 'Today'}</div><div class="v">${esc(money(t.today + (both ? dsToday : 0)))}</div>${todaySub}</div>
+      <div><div class="label">${month}${state.ds ? ' · OpenRouter' : ''}</div><div class="v">${esc(money(t.monthToDate))}</div><div class="s">${t.monthProjected != null ? 'on pace for ~' + esc(money(t.monthProjected)) : 'so far, UTC month'}</div></div>
     </div>${meter}
   </section>`;
 }
@@ -815,19 +898,34 @@ function mixHtml(rep) {
     </div></div>`;
 }
 
+// A balance line over the last readings. Drawn in a 100x28 box that stretches to the card's width.
+function sparkHtml(hist, currency) {
+  if (!hist || hist.length < 3) return '';
+  const t0 = hist[0].t, span = hist[hist.length - 1].t - t0;
+  if (span < 6 * 3600e3) return '';
+  const vals = hist.map((h) => h.total), lo = Math.min(...vals), hi = Math.max(...vals), rng = hi - lo;
+  const X = (t) => ((t - t0) / span) * 100, Y = (v) => (rng > 0 ? 26 - ((v - lo) / rng) * 24 : 14);
+  const pts = hist.map((h) => `${X(h.t).toFixed(2)},${Y(h.total).toFixed(2)}`);
+  const days = span < 36 * 3600e3 ? Math.max(1, Math.round(span / 3600e3)) + ' hours' : Math.round(span / 86400e3) + ' days';
+  const label = `Balance, last ${days}`;
+  const from = cur(vals[0], currency), to = cur(vals[vals.length - 1], currency);
+  return `<div class="ds-spark-h"><span>${esc(label)}</span><span>${esc(from)} → ${esc(to)}</span></div>
+    <svg class="ds-spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="${esc(label + ', from ' + from + ' to ' + to)}"><path class="area" d="M${pts[0]} L${pts.join(' L')} L100,28 L0,28 Z"/><path class="line" d="M${pts.join(' L')}"/></svg>`;
+}
+
 // Only when a DeepSeek key is saved. DeepSeek reports a balance, not usage: today's spend is the drop in
 // the balance across the readings each refresh takes since UTC midnight.
 function deepSeekCardHtml() {
   const ds = state.ds;
   if (!ds) return '';
   const b0 = ds.balances[0];
-  const today = (b) => (b.spentToday == null ? '—' : cur(b.spentToday, b.currency));
+  const today = (b) => (b.spentToday == null ? '—' : '≈' + cur(b.spentToday, b.currency));
   const summary = ds.authFailed ? '<span class="err-t">Key rejected</span>'
     : b0 ? `${esc(cur(b0.total, b0.currency))} left · ${esc(today(b0))} today` : '';
-  const head = collHead('ds', 'h-ds', 'DeepSeek', '', summary);
+  const head = collHead('ds', 'h-ds', '<i class="dot ds" aria-hidden="true"></i> DeepSeek', '', summary);
   if (!state.open.ds) return `<section class="ucard" aria-labelledby="h-ds">${head}</section>`;
   const mins = (state.settings && state.settings.refreshMinutes) || 5;
-  const hint = `DeepSeek reports a balance, not usage. The balance is read every ${mins} minute${mins === 1 ? '' : 's'}; today is how much it dropped since midnight UTC, and days left use the last 7 days. Top-ups are ignored.`;
+  const note = `DeepSeek only shares your balance, so spend is worked out from how it drops between readings, taken every ${mins} minute${mins === 1 ? '' : 's'}. Top-ups are ignored.`;
   let body;
   if (!ds.balances.length) body = `<p class="note-row">${esc(ds.error || 'Waiting for the first balance reading.')}</p>`;
   else body = ds.balances.map((b) => {
@@ -836,22 +934,35 @@ function deepSeekCardHtml() {
     const daysSub = b.daysLeft != null ? `at ${esc(cur(b.burnPerDay, b.currency))} a day` : b.burnPerDay === 0 ? 'in the last 7 days' : 'after 12 h of readings';
     return `<div class="ds-stats">
         <div><div class="k">Balance</div><div class="v">${esc(cur(b.total, b.currency))}</div><div class="s">${ds.available === false ? '<span class="err-t">Used up</span>' : esc(b.currency)}</div></div>
-        <div><div class="k">Spent today</div><div class="v">${esc(today(b))}</div><div class="s">UTC day</div></div>
+        <div><div class="k">Spent today</div><div class="v">${esc(today(b))}</div><div class="s">estimate · UTC day</div></div>
         <div class="${short ? 'warn' : ''}"><div class="k">Days left</div><div class="v">${short ? ICON.warn : ''}${days}</div><div class="s">${daysSub}</div></div>
-      </div>
+      </div>${sparkHtml(b.history, b.currency)}
       <div class="ds-line"><span>Topped up ${esc(cur(b.toppedUp, b.currency))} · Granted ${esc(cur(b.granted, b.currency))}</span></div>`;
   }).join('');
   const err = ds.error && ds.balances.length ? `<p class="fine err-t" style="margin-top:6px">${esc(ds.error)} Showing the last reading.</p>` : '';
   const upd = ds.updatedAt ? `<span data-rel="${ds.updatedAt}" data-prefix="Read ">Read ${relTime(ds.updatedAt)}</span>` : '';
   return `<section class="ucard" aria-labelledby="h-ds">${head}
     <div id="b-ds">${body}${err}
-    <div class="ds-foot"><span class="fine" title="${esc(hint)}">${upd}${upd ? ' · ' : ''}balance only <span class="ds-q" aria-label="${esc(hint)}">?</span></span><button type="button" class="link" data-act="ds-topup" data-fk="ds-topup">Top up ${ICON.ext}</button></div></div>
+    <p class="ds-note">${esc(note)}</p>
+    <div class="ds-foot"><span class="fine">${upd}</span><button type="button" class="link" data-act="ds-topup" data-fk="ds-topup">Top up ${ICON.ext}</button></div></div>
+  </section>`;
+}
+
+// One line on Usage that invites a DeepSeek key, with the form right there. Gone once a key is saved or it is closed.
+function dsHintHtml() {
+  if (state.ds || !state.dsChecked || state.dsHintDismissed) return '';
+  return `<section class="dshint" aria-label="Add a DeepSeek account">
+    <div class="dh-row"><span class="prov-av ds" aria-hidden="true">D</span>
+      <div class="dh-t"><b>Track DeepSeek too</b><span>Add an API key to see its balance, today's spend and days left here.</span></div>
+      ${state.dsInline ? '' : '<button type="button" class="btn" data-act="ds-hint-open" data-fk="ds-hint-open">Add key</button>'}
+      <button type="button" class="icon-btn x" data-act="ds-hint-dismiss" data-fk="ds-hint-dismiss" aria-label="Not now, hide this" title="Hide">${ICON.x}</button></div>
+    ${state.dsInline ? dsFormHtml() : ''}
   </section>`;
 }
 
 function usageHtml(rep) {
   const seg = (list, cur, act, label) => `<div class="seg sm" role="radiogroup" aria-label="${label}">${list.map(([v, l]) => `<button type="button" role="radio" aria-checked="${cur === v}" tabindex="${cur === v ? 0 : -1}" data-act="${act}" data-val="${v}" data-fk="${act}:${v}">${l}</button>`).join('')}</div>`;
-  return `${todayMonthHtml(rep)}${deepSeekCardHtml()}
+  return `${todayMonthHtml(rep)}${deepSeekCardHtml()}${dsHintHtml()}
     <section class="ucard" aria-labelledby="h-spend">
       <div class="sec-h"><h2 id="h-spend">${TOK() ? 'Tokens' : 'Spend'}</h2><div class="ctl">${seg(RANGES, state.range, 'range', 'Range')}${seg(MEASURES, state.measure, 'measure', 'Measure')}</div></div>
       <div id="u-readout">${readoutHtml(rep)}</div>
@@ -1055,8 +1166,9 @@ function keysHtml(rep) {
       ['Expires', k.expiresAt ? dShort(k.expiresAt.slice(0, 10)) : 'Never'],
       ['Key', k.label || '—']
     ];
+    const agentRow = `<div class="kagent"><label class="k" for="ag-${esc(k.hash)}">Used by</label><input id="ag-${esc(k.hash)}" type="text" list="agent-list" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Claude Code, Codex, n8n…" value="${esc(k.agent || '')}" data-agent="${esc(k.hash)}" data-fk="agent:${esc(k.hash)}"></div>`;
     const meter = k.limit != null && k.limitReset ? `<p class="fine kd-reset">The limit resets ${RESET[k.limitReset]}, on UTC days.</p>` : '';
-    return `<div class="mdetail">${meter}<div class="kv">${cells.map(([a, v]) => `<div><div class="k">${a}</div><div class="v" title="${esc(v)}">${esc(v)}</div></div>`).join('')}</div></div>`;
+    return `<div class="mdetail">${meter}${agentRow}<div class="kv">${cells.map(([a, v]) => `<div><div class="k">${a}</div><div class="v" title="${esc(v)}">${esc(v)}</div></div>`).join('')}</div></div>`;
   };
   const hue = (hash) => (parseInt(String(hash || '').slice(0, 6), 16) || 0) % 360;
   const row = (k, quiet, faded) => {
@@ -1070,7 +1182,7 @@ function keysHtml(rep) {
     const limit = k.limit != null && !quiet ? `<span class="klim"><span class="kl-t${h.limit ? ' warn' : ''}"><span>${pct(h.usedFraction || 0)} of ${esc(money(k.limit))}${k.limitReset ? ' ' + RESET[k.limitReset] : ''} limit</span>${k.limitRemaining != null ? `<span>${esc(money(Math.max(0, k.limitRemaining)))} left</span>` : ''}</span><span class="meter" role="meter" aria-label="${esc(name)} limit used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((h.usedFraction || 0) * 100)}"><i class="now${h.limit ? ' warn' : ''}" style="width:${((h.usedFraction || 0) * 100).toFixed(1)}%"></i></span></span>` : '';
     return `<li class="kitem${open ? ' open' : ''}${faded ? ' faded' : ''}"><button type="button" class="krow3${quiet ? ' quiet' : ''}" aria-expanded="${open}" data-act="key" data-val="${esc(k.hash)}" data-fk="key:${esc(k.hash)}">
       <span class="kav" style="--h:${hue(k.hash)}" aria-hidden="true">${esc(initial)}</span>
-      <span class="kmain"><span class="kn" title="${esc(name)}">${esc(name)}</span><span class="kmeta">${esc(meta)}${badges(k)}</span></span>
+      <span class="kmain"><span class="kn" title="${esc(name)}">${esc(name)}</span><span class="kmeta">${k.agent ? `<span class="badge neutral agent" title="Used by ${esc(k.agent)}">${esc(k.agent)}</span>` : ''}${esc(meta)}${badges(k)}</span></span>
       <span class="kright"><span class="kv1"${v == null ? ' title="Still loading this key\'s activity"' : ''}>${v == null ? '—' : esc(money(v))}</span>${quiet ? '' : `<span class="kv2">${pct(share)}</span>`}</span>
       ${limit}</button>${open ? detail(k) : ''}</li>`;
   };
@@ -1078,6 +1190,15 @@ function keysHtml(rep) {
     <div class="sec-h"><h2 id="h-keys">API keys <span class="scope">· ${scope}</span></h2><div class="ctl">${seg}</div></div>`;
   if (!active.length && !inactive.length) return h + '<p class="note-row">No API keys on this account yet.</p></section>';
   h += `<div class="readout"><span class="v">${esc(money(total))}</span><span class="m">${active.length} active key${active.length === 1 ? '' : 's'}</span></div>`;
+  // Spend by agent: OpenRouter has no per-session data, so this follows the "Used by" label on each key.
+  if (active.some((k) => k.agent) && total > 0) {
+    const g = new Map();
+    for (const k of active) g.set(k.agent || '', (g.get(k.agent || '') || 0) + (keySpend(k, r) || 0));
+    const list = [...g].filter(([, v]) => v > 0).sort((a, b) => (a[0] === '' ? 1 : 0) - (b[0] === '' ? 1 : 0) || b[1] - a[1]);
+    const col = (a) => (a === '' ? 'var(--hair)' : `hsl(${agentHue(a)} 55% 52%)`);
+    h += `<div class="abar" role="img" aria-label="Spend by agent">${list.map(([a, v]) => `<i style="width:${((v / total) * 100).toFixed(2)}%;background:${col(a)}"></i>`).join('')}</div>
+      <ul class="alist" aria-label="Spend by agent">${list.map(([a, v]) => `<li><span class="sw" style="background:${col(a)}"></span><span class="an${a === '' ? ' none' : ''}" title="${esc(a || 'Not labelled')}">${esc(a || 'Not labelled')}</span><span class="av">${esc(money(v))}</span><span class="ap">${pct(v / total)}</span></li>`).join('')}</ul>`;
+  }
   // Keys under 1% of the range's spend fold away, unless they need attention or are still loading.
   const needsLook = (k) => !!(k.health && (k.health.limit || k.health.expiry));
   const isSmall = (k) => total > 0 && keySpend(k, r) != null && (keySpend(k, r) || 0) / total < 0.01 && !needsLook(k);
@@ -1088,7 +1209,8 @@ function keysHtml(rep) {
     const sv = small.reduce((a, k) => a + (keySpend(k, r) || 0), 0);
     h += `<button type="button" class="small-keys" data-act="small-keys" data-fk="small-keys" aria-expanded="${state.smallKeys}">${ICON.chev}<span>${state.smallKeys ? 'Hide' : 'Show'} ${small.length} small key${small.length === 1 ? '' : 's'}</span><span class="sk-v">${esc(money(sv))} · under 1% each</span></button>`;
   }
-  h += '</section>';
+  if (active.length && !active.some((k) => k.agent)) h += '<p class="fine ahint">Open a key and set “Used by” to see spend by agent.</p>';
+  h += `<datalist id="agent-list">${AGENT_NAMES.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></section>`;
   if (inactive.length) {
     h += `<section class="ucard" aria-labelledby="h-inactive">${collHead('inactive', 'h-inactive', 'Inactive keys', '', `${inactive.length} key${inactive.length === 1 ? '' : 's'}`)}
       ${state.open.inactive ? `<ul class="mlist klist2" id="b-inactive">${inactive.map((k) => row(k, true)).join('')}</ul>` : ''}</section>`;
@@ -1108,27 +1230,40 @@ function keyFormHtml(primaryLabel) {
   </div>`;
 }
 
+// The add-a-key form, shared by Settings and the Usage hint (only one of them is on screen at a time).
+function dsFormHtml() {
+  const m = state.dsMsg;
+  const msg = `<p id="ds-msg" class="msg${m ? (m.ok ? ' ok-t' : ' err-t') : ''}"${m && !m.ok ? ' role="alert"' : ' role="status"'}>${m ? esc(m.text) : ''}</p>`;
+  return `<div class="keyform">
+      <label class="sr-only" for="ds-key">DeepSeek API key</label>
+      <input id="ds-key" type="password" placeholder="Paste a DeepSeek API key" autocomplete="off" autocapitalize="off" spellcheck="false" data-fk="ds-key">
+      <div class="acts"><button type="button" class="btn primary" id="ds-save" data-act="ds-save" data-fk="ds-save">Verify &amp; save</button>${state.dsInline ? '<button type="button" class="btn ghost" data-act="ds-hint-close" data-fk="ds-hint-close">Cancel</button>' : ''}<button type="button" class="link" data-act="ds-open-keys" data-fk="ds-open-keys">Get a DeepSeek key ${ICON.ext}</button></div>
+      ${msg}</div>`;
+}
+
+// One row per provider: initial, name, a status badge, and what the plugin reads with the key.
+function provHtml(cls, letter, name, badge, desc) {
+  return `<div class="conn prov"><span class="prov-av ${cls}" aria-hidden="true">${letter}</span><div class="who"><div class="pn"><b>${name}</b>${badge}</div><div class="pd">${desc}</div></div></div>`;
+}
+
 function deepSeekSettingsHtml() {
   const ds = state.ds;
   const m = state.dsMsg;
   const msg = `<p id="ds-msg" class="msg${m ? (m.ok ? ' ok-t' : ' err-t') : ''}"${m && !m.ok ? ' role="alert"' : ' role="status"'}>${m ? esc(m.text) : ''}</p>`;
-  const form = `<div class="keyform">
-      <label class="sr-only" for="ds-key">DeepSeek API key</label>
-      <input id="ds-key" type="password" placeholder="Paste a DeepSeek API key" autocomplete="off" autocapitalize="off" spellcheck="false" data-fk="ds-key">
-      <div class="acts"><button type="button" class="btn primary" id="ds-save" data-act="ds-save" data-fk="ds-save">Verify &amp; save</button><button type="button" class="link" data-act="ds-open-keys" data-fk="ds-open-keys">Get a DeepSeek key ${ICON.ext}</button></div>
-      ${msg}</div>`;
   if (!ds) {
-    return `<div class="ds-sec"><div class="conn"><span class="ic ds-off">+</span><div class="who"><b>DeepSeek <span class="muted" style="font-weight:400">· optional</span></b><div>Track a DeepSeek balance too. Its card appears on Usage once a key is saved.</div></div></div>
-      ${state.dsAddOpen ? form : `<div class="conn-acts"><button type="button" class="btn" data-act="ds-add" data-fk="ds-add">Add DeepSeek key</button></div>${m && m.ok ? msg : ''}`}</div>`;
+    return `<div class="ds-sec">${provHtml('ds off', 'D', 'DeepSeek', '<span class="badge neutral">Not connected</span>', 'Optional. Adds its balance, today\'s spend and days left to Usage.')}
+      ${state.dsAddOpen ? dsFormHtml() : `<div class="conn-acts"><button type="button" class="btn" data-act="ds-add" data-fk="ds-add">Add DeepSeek key</button></div>${m && m.ok ? msg : ''}`}</div>`;
   }
   const t = state.dsTest;
   const acts = state.dsConfirm
     ? `<div class="confirm"><span>Remove the DeepSeek key from Orca?</span><button type="button" class="btn danger" data-act="ds-remove-yes" data-fk="ds-remove-yes">Remove</button><button type="button" class="btn ghost" data-act="ds-remove-no" data-fk="ds-remove-no">Cancel</button></div>`
     : `<button type="button" class="btn" data-act="ds-test" data-fk="ds-test">${state.dsBusy ? '<span class="spinner" aria-hidden="true"></span>Testing…' : 'Test connection'}</button><button type="button" class="btn" data-act="ds-add" data-fk="ds-add" aria-expanded="${state.dsAddOpen}">Replace key</button><button type="button" class="btn ghost danger" data-act="ds-remove" data-fk="ds-remove">Remove</button>`;
+  const badge = ds.authFailed ? '<span class="badge danger">Key rejected</span>' : '<span class="badge ok">Connected</span>';
+  const desc = ds.authFailed ? `${esc(ds.label || 'DeepSeek key')} · DeepSeek rejected it. Replace the key.` : `${esc(ds.label || 'DeepSeek key')} · reads the balance only`;
   return `<div class="ds-sec">
-    <div class="conn"><span class="ic"${ds.authFailed ? ' style="color:var(--danger)"' : ''}>${ds.authFailed ? ICON.warn : ICON.check}</span><div class="who"><b>DeepSeek</b><div>${ds.authFailed ? 'DeepSeek rejected the saved key. Replace it.' : "Connected with an API key, stored in Orca's encrypted secrets. Used only to read the balance."}</div></div></div>
+    ${provHtml('ds', 'D', 'DeepSeek', badge, desc)}
     ${t ? `<p class="conn-res ${t.ok ? 'ok-t' : 'err-t'}" role="${t.ok ? 'status' : 'alert'}">${t.ok ? 'Connected to DeepSeek · balance updated' : esc(t.error)}</p>` : ''}
-    <div class="conn-acts">${acts}</div>${state.dsAddOpen ? form : m ? msg : ''}</div>`;
+    <div class="conn-acts">${acts}</div>${state.dsAddOpen ? dsFormHtml() : m ? msg : ''}</div>`;
 }
 
 function settingsHtml() {
@@ -1144,8 +1279,8 @@ function settingsHtml() {
     ? `<div class="confirm"><span>Remove the stored key from Orca?</span><button type="button" class="btn danger" data-act="disconnect-yes" data-fk="disconnect-yes">Disconnect</button><button type="button" class="btn ghost" data-act="disconnect-no" data-fk="disconnect-no">Cancel</button></div>`
     : `<button type="button" class="btn" data-act="conn-test" data-fk="conn-test">${state.connBusy ? '<span class="spinner" aria-hidden="true"></span>Testing…' : 'Test connection'}</button><button type="button" class="btn" data-act="replace" data-fk="replace" aria-expanded="${state.replaceOpen}">Replace key</button><button type="button" class="btn ghost danger" data-act="disconnect-ask" data-fk="disconnect-ask">Disconnect</button>`;
   const recent = state.savedAt && Date.now() - state.savedAt < 1600;
-  const account = group('conn', 'Account', '', `
-    <div class="conn"><span class="ic">${ICON.check}</span><div class="who"><b>OpenRouter</b><div>Connected with a management key, stored in Orca's encrypted secrets</div></div></div>
+  const account = group('conn', 'Accounts', "Keys are verified once, then kept in Orca's encrypted secrets. The plugin only reads: it never changes anything on an account.", `
+    ${provHtml('', 'O', 'OpenRouter', '<span class="badge ok">Connected</span>', `${esc(st.keyLabel || 'Management key')} · reads credits, activity and keys`)}
     ${r ? `<p class="conn-res ${r.ok ? 'ok-t' : 'err-t'}" role="${r.ok ? 'status' : 'alert'}">${r.ok ? 'Connected to OpenRouter' : esc(r.error)}</p>` : ''}
     <div class="conn-acts">${conn}</div>
     ${state.replaceOpen ? keyFormHtml() : ''}
@@ -1159,14 +1294,14 @@ function settingsHtml() {
       <div class="look-prev">${state.report ? bannerHtml(true) : ''}</div>
     </div>`);
   const alerts = group('alerts', 'Alerts and budgets', 'A value of 0 turns an alert off. Budgets only warn; usage is never blocked.', `
-    ${row('Low balance', 'When credits drop below', num('lowBalanceUsd', 'Low balance alert in dollars', '$', '', 'min="0" step="any"'))}
+    ${row('Low balance', state.ds ? 'When OpenRouter credits or DeepSeek dollars drop below' : 'When credits drop below', num('lowBalanceUsd', 'Low balance alert in dollars', '$', '', 'min="0" step="any"'))}
     ${row('Daily budget', "When today's spend passes", num('dailyBudgetUsd', 'Daily budget in dollars', '$', '', 'min="0" step="any"'))}
     ${row('Monthly budget', 'When spend or its pace passes', num('monthlyBudgetUsd', 'Monthly budget in dollars', '$', '', 'min="0" step="any"'))}
     ${row('Desktop notifications', 'Also notify outside the panel', sw('notifications', 'Desktop notifications'))}`);
   const bar = group('sb', 'Status bar', '', `
     ${row('Show today\'s spend', 'Hover it for each account; click it to open this panel', sw('statusBar', 'Show today\'s spend in the status bar'))}`);
   const data = group('data', 'Data', '', `
-    ${row('Refresh every', 'How often Orca checks OpenRouter', num('refreshMinutes', 'Refresh interval in minutes', '', 'min', 'min="1" max="120" step="1"'))}
+    ${row('Refresh every', state.ds ? 'How often Orca checks OpenRouter and DeepSeek' : 'How often Orca checks OpenRouter', num('refreshMinutes', 'Refresh interval in minutes', '', 'min', 'min="1" max="120" step="1"'))}
     ${row('Count BYOK usage', 'Requests made with your own provider keys', sw('includeByok', 'Count BYOK usage in spend'))}`);
   return `<p id="set-saved" class="${recent ? 'saved' : 'side'} set-saved" role="status">${recent ? 'Saved' : 'Changes save on their own'}</p>
     ${account}${look}${alerts}${bar}${data}
@@ -1182,6 +1317,7 @@ function setupHtml() {
     <h1 id="h-setup">Connect your OpenRouter account</h1>
     <p>A <strong>management key</strong> is needed to read your credits, activity and keys. It is verified once, then stored encrypted by Orca; this panel never keeps it.</p>
     ${keyFormHtml()}
+    <p class="fine">Using DeepSeek too? You can add its key once OpenRouter is connected.</p>
   </section>`;
 }
 
@@ -1286,9 +1422,11 @@ async function loadReport(quiet) {
     err = errMsg(e);
   }
   if (my !== reqSeq) return;
+  if (!err) state.dsChecked = true;
   state.loading = false;
   state.error = err;
   if (!err) state.report = rep || null;
+  if (state.report && pendingAgents.size) for (const k of state.report.keys || []) if (pendingAgents.has(k.hash)) k.agent = pendingAgents.get(k.hash);
   const r = state.report;
   if (r) {
     if (state.pendingPin) {
@@ -1375,6 +1513,9 @@ async function saveDeepSeek() {
   if (res && res.ok) {
     el.value = '';
     state.dsAddOpen = false;
+    state.dsInline = false;
+    state.open = { ...state.open, ds: true };
+    savePrefs();
     state.dsMsg = { ok: true, text: 'Connected to DeepSeek' };
     try { state.ds = await req('deepseek.get'); } catch (e) { /* the next refresh brings it */ }
     render();
@@ -1459,6 +1600,26 @@ async function exportCsv(kind) {
   }
 }
 
+// Labels which agent or app uses a key. Applied at once and put back if the worker cannot save it.
+async function setAgent(hash, value) {
+  const k = state.report && (state.report.keys || []).find((x) => x.hash === hash);
+  if (!k) return;
+  const v = String(value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if ((k.agent || '') === v) return;
+  const prev = k.agent || null;
+  // A report that was already on its way must not undo the label while it is being saved.
+  pendingAgents.set(hash, v || null);
+  k.agent = v || null;
+  render();
+  let saved = v || null;
+  try { const r = await req('key.setAgent', { hash, agent: v || null }); if (r && r.agent !== undefined) saved = r.agent; }
+  catch (e) { saved = prev; state.notice = 'Could not save the label: ' + errMsg(e); }
+  pendingAgents.delete(hash);
+  const now = state.report && (state.report.keys || []).find((x) => x.hash === hash);
+  if (now) now.agent = saved;
+  render();
+}
+
 function saveSetting(field, value) {
   settingsEdits++;
   req('settings.set', { [field]: value }).then((s) => {
@@ -1529,6 +1690,16 @@ app.addEventListener('click', (e) => {
     case 'model': state.model = state.model === v ? null : v; render(); break;
     case 'unpin': state.pin = null; state.hover = null; render(); break;
     case 'toggle': state.open = { ...state.open, [v]: !state.open[v] }; savePrefs(); render(); break;
+    case 'goto-ds': {
+      if (state.tab !== 'usage') selectTab('usage');
+      state.open = { ...state.open, ds: true }; savePrefs(); render();
+      const h2 = document.getElementById('h-ds');
+      if (h2) { h2.scrollIntoView({ block: 'start', behavior: 'smooth' }); focusFk('toggle:ds'); }
+      break;
+    }
+    case 'ds-hint-open': state.dsInline = true; state.dsMsg = null; render(); focusFk('ds-key'); break;
+    case 'ds-hint-close': state.dsInline = false; state.dsMsg = null; render(); break;
+    case 'ds-hint-dismiss': state.dsHintDismissed = true; state.dsInline = false; savePrefs(); render(); break;
     case 'ds-add': state.dsAddOpen = !state.dsAddOpen; state.dsMsg = null; render(); if (state.dsAddOpen) focusFk('ds-key'); break;
     case 'ds-save': saveDeepSeek(); break;
     case 'ds-test': testDeepSeek(); break;
@@ -1561,6 +1732,7 @@ app.addEventListener('click', (e) => {
 // Settings save on change (blur or Enter for numbers), never per keystroke.
 app.addEventListener('change', (e) => {
   const el = e.target;
+  if (el.dataset && el.dataset.agent !== undefined) { setAgent(el.dataset.agent, el.value); return; }
   const field = el.dataset && el.dataset.set;
   if (!field) return;
   if (el.type === 'checkbox') { if (/^banner/.test(field) && state.settings) { state.settings = { ...state.settings, [field]: el.checked }; render(); } saveSetting(field, el.checked); return; }
@@ -1598,6 +1770,7 @@ app.addEventListener('pointerout', (e) => {
 app.addEventListener('keydown', (e) => {
   const t = e.target;
   if (e.key === 'Enter' && t.tagName === 'INPUT') {
+    if (t.dataset.agent !== undefined) { e.preventDefault(); t.blur(); return; }
     if (t.id === 'ds-key') { e.preventDefault(); saveDeepSeek(); return; }
     if (t.closest('.keyform')) { e.preventDefault(); saveKeys(); return; }
     if (t.dataset.set && t.type === 'number') { e.preventDefault(); t.blur(); return; }
@@ -1722,6 +1895,9 @@ function makeMock() {
     { name: 'ci-bot', label: '', limit: null, usage: 0, d: 0, w: 0, m: 0, s7: 0, s30: 0, sAll: 0, agoMin: 2880, disabled: false },
     { name: 'old-experiments', label: '', limit: 25, usage: 0, d: 0, w: 0, m: 0, s7: 0, s30: 0, sAll: 0, agoMin: null, disabled: false }
   ].map((k) => ({ ...k, hash: hex(64) }));
+  // #agents: a few keys already labelled with the agent that uses them.
+  const agentTags = {};
+  if (has('agents')) for (const [n, a] of [['prod-api', 'Claude Code'], ['laptop-cli', 'Codex'], ['n8n automations', 'n8n'], ['notebooks', 'Claude Code']]) { const k = KEYS.find((x) => x.name === n); if (k) agentTags[k.hash] = a; }
   const keysFor = (range) => KEYS.map((k) => {
     const used = k.limitReset === 'monthly' ? k.m : k.usage;
     const spendByRange = { '7d': k.s7, '30d': k.s30, all: k.sAll };
@@ -1735,6 +1911,7 @@ function makeMock() {
         limit: k.limit != null && used / k.limit >= 0.9 ? 'near' : null,
         usedFraction: k.limit != null ? used / k.limit : null },
       lastUsedAt: k.agoMin == null ? null : new Date(Date.now() - k.agoMin * 60e3).toISOString(),
+      agent: agentTags[k.hash] || null,
       spend: spendByRange[range], spendByRange
     };
   });
@@ -1838,7 +2015,8 @@ function makeMock() {
   let dsMock = has('deepseek') || has('deepseek-low') ? { label: 'sk-…9f2a', total: has('deepseek-low') ? 2.1 : 12.5 } : null;
   const dsView = () => dsMock && {
     label: dsMock.label, available: dsMock.total > 0,
-    balances: [{ currency: 'USD', total: dsMock.total, granted: Math.min(2, dsMock.total), toppedUp: Math.max(0, dsMock.total - 2), burnPerDay: 1.2, daysLeft: dsMock.total / 1.2, spentToday: 0.9 }],
+    balances: [{ currency: 'USD', total: dsMock.total, granted: Math.min(2, dsMock.total), toppedUp: Math.max(0, dsMock.total - 2), burnPerDay: 1.2, daysLeft: dsMock.total / 1.2, spentToday: 0.9,
+      history: Array.from({ length: 14 }, (_, i) => ({ t: Date.now() - (13 - i) * 86400e3, total: round2(Math.max(0, dsMock.total + (13 - i) * 1.2 + Math.sin(i * 1.7) * 0.5 - (i > 6 ? 0 : 6))) })) }],
     updatedAt: Date.now() - 120e3, error: null, authFailed: false
   };
   const handlers = {
@@ -1849,6 +2027,7 @@ function makeMock() {
       return { ok: true, label: dsMock.label };
     },
     'deepseek.clear': async () => { dsMock = null; return { ok: true }; },
+    'key.setAgent': async (inp) => { const a = String((inp && inp.agent) || '').trim().slice(0, 40); if (a) agentTags[inp.hash] = a; else delete agentTags[inp.hash]; return { ok: true, agent: a || null }; },
     'deepseek.test': async () => (dsMock ? { ok: true } : { ok: false, error: 'No DeepSeek key saved.' }),
     'status.get': async () => ({
       configured, keyLabel: configured ? LABEL : null, refreshing: false,

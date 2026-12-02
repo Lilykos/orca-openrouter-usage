@@ -5,7 +5,7 @@ import type { BannerColor, DayRow, DeepSeekView, KeyInfo, Measure, Range, Report
 import { OpenRouterError, createClient, getActivity, getCredits, getKeyActivity, getKeyMeta, listKeys } from './core/openrouter'
 import { buildReport, keyMayHaveRecentActivity, normalizeActivity, normalizeKeys, todaySpend } from './core/report'
 import { addSnapshot, mergeDays, pruneRows, type Snapshot } from './core/history'
-import { addSnapshots, burnPerDay, spentSince, describeDeepSeekError, getBalance, maskKey, DeepSeekError, type DeepSeekAccount, type DeepSeekSnapshot } from './core/deepseek'
+import { addSnapshots, balanceHistory, burnPerDay, spentSince, describeDeepSeekError, getBalance, maskKey, DeepSeekError, type DeepSeekAccount, type DeepSeekSnapshot } from './core/deepseek'
 import { reportCsv } from './core/csv'
 
 const MGMT_KEY = 'mgmtKey'
@@ -29,6 +29,8 @@ interface Alerts {
   lowFired: boolean
   budgetFiredDate: string | null
   monthlyFiredMonth?: string | null
+  /** The DeepSeek balance is below the low-balance alert, or used up; re-armed once it is back above. */
+  dsLowFired?: boolean
 }
 
 type RefreshResult = { ok: true } | { ok: false; error: string }
@@ -241,6 +243,29 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   }
 
+  // The same low-balance threshold as OpenRouter, for a DeepSeek balance in dollars, plus "used up".
+  async function checkDeepSeekAlert(): Promise<void> {
+    const ds = await deepSeekView()
+    if (!ds || ds.authFailed) return
+    const settings = await readSettings()
+    const usdBal = ds.balances.find((b) => b.currency === 'USD')
+    const empty = ds.available === false
+    const low = usdBal != null && settings.lowBalanceUsd > 0 && usdBal.total < settings.lowBalanceUsd
+    const alerts = await load<Alerts>('alerts', EMPTY_ALERTS)
+    if (empty || low) {
+      if (alerts.dsLowFired) return
+      await orca.storage.set('alerts', { ...alerts, dsLowFired: true } as never)
+      if (settings.notifications) {
+        await notify({
+          title: empty ? 'DeepSeek balance used up' : 'DeepSeek balance low',
+          body: empty || !usdBal ? 'Top up to keep using the API.' : `${usd(usdBal.total)} left (alert threshold ${usd(settings.lowBalanceUsd)}).`,
+        })
+      }
+    } else if (alerts.dsLowFired) {
+      await orca.storage.set('alerts', { ...alerts, dsLowFired: false } as never)
+    }
+  }
+
   // Per-key activity (for the Keys tab's 7d/30d). A key is refetched only when its usage changed or
   // the UTC day rolled over; failures keep the previous rows and never fail the refresh. Network only:
   // the caller stores the result once it knows the refresh is still current.
@@ -278,7 +303,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (!cache.credits) return null
     const meta = await load<Meta>('meta', EMPTY_META)
     settings ??= await readSettings()
-    return buildReport({
+    const agents = await load<Record<string, string>>('keyAgents', {})
+    const report = buildReport({
       rows: await load<DayRow[]>('rows', []),
       keys: cache.keys,
       keyRows: await load<Record<string, DayRow[]>>('keyRows', {}),
@@ -291,12 +317,14 @@ export default function activate(orca: OrcaWorkerApi): void {
       monthlyBudgetUsd: settings.monthlyBudgetUsd,
       stale: meta.lastError ? { since: meta.errorSince ?? Date.now(), error: meta.lastError } : null,
     })
+    for (const k of report.keys) k.agent = agents[k.hash] ?? null
+    return report
   }
 
   // Bumped whenever the key is saved or cleared. A refresh that started under an older value is
   // discarded instead of written, so a swapped or removed key never gets the old account's data back.
   let epoch = 0
-  const CACHE_KEYS = ['rows', 'snapshots', 'cache', 'meta', 'keyRows', 'keyFetch']
+  const CACHE_KEYS = ['rows', 'snapshots', 'cache', 'meta', 'keyRows', 'keyFetch', 'keyAgents']
 
   async function wipeCaches(): Promise<void> {
     for (const k of CACHE_KEYS) await orca.storage.delete(k)
@@ -354,6 +382,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       await refreshDeepSeek()
       await updateStatusBar()
       if (outcome.ok) await checkAlerts()
+      await checkDeepSeekAlert()
     } catch (e) {
       orca.log(`post-refresh step failed: ${e instanceof Error ? e.message : 'error'}`)
     }
@@ -432,7 +461,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       balances: (cache?.balances ?? []).map((b) => {
         const burn = burnPerDay(snaps, b.currency, now)
         const midnight = Date.parse(new Date(now).toISOString().slice(0, 10) + 'T00:00:00Z')
-        return { ...b, burnPerDay: burn, daysLeft: burn && burn > 0 ? b.total / burn : null, spentToday: spentSince(snaps, b.currency, midnight) }
+        return { ...b, burnPerDay: burn, daysLeft: burn && burn > 0 ? b.total / burn : null, spentToday: spentSince(snaps, b.currency, midnight), history: balanceHistory(snaps, b.currency) }
       }),
       updatedAt: cache ? cache.at : null,
       error: meta.error,
@@ -564,7 +593,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     // Alerts re-arm only when a threshold they depend on changed.
     if (changed.some((k) => ['lowBalanceUsd', 'dailyBudgetUsd', 'monthlyBudgetUsd'].includes(k))) {
       const alerts = await load<Alerts>('alerts', EMPTY_ALERTS)
-      if (changed.includes('lowBalanceUsd')) alerts.lowFired = false
+      if (changed.includes('lowBalanceUsd')) { alerts.lowFired = false; alerts.dsLowFired = false }
       if (changed.includes('dailyBudgetUsd')) alerts.budgetFiredDate = null
       if (changed.includes('monthlyBudgetUsd')) alerts.monthlyFiredMonth = null
       await orca.storage.set('alerts', alerts as never)
@@ -583,6 +612,21 @@ export default function activate(orca: OrcaWorkerApi): void {
     const run = settingsQueue.then(() => applySettings(patch))
     settingsQueue = run.catch(() => undefined)
     return run
+  })
+
+  // The person's own label for which agent or app uses a key. OpenRouter has no per-session data, so
+  // this is how spend can be grouped by agent. Labels live in storage and go when the key is wiped.
+  orca.panels.handle('key.setAgent', async ({ hash, agent }) => {
+    if (typeof hash !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(hash)) {
+      throw Object.assign(new Error('Invalid key.'), { code: 'invalid_params' })
+    }
+    const label = typeof agent === 'string' ? agent.replace(/\s+/g, ' ').trim().slice(0, 40) : ''
+    const all = await load<Record<string, string>>('keyAgents', {})
+    if (label) all[hash] = label
+    else delete all[hash]
+    await orca.storage.set('keyAgents', all as never)
+    orca.panels.post('report.changed', { at: Date.now() })
+    return { ok: true as const, agent: label || null }
   })
 
   orca.panels.handle('report.get', ({ range, measure }) => currentReport(range, measure))

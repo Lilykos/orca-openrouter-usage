@@ -317,7 +317,7 @@ export function buildReport(input: ReportInput): Report {
         return keyMayHaveRecentActivity(k, now) ? null : 0
       }
       const spendByRange = { '7d': spendIn('7d'), '30d': spendIn('30d'), all: spendIn('all') }
-      return { ...k, spend: spendByRange[range], spendByRange, health: keyHealth(k, now) }
+      return { ...k, agent: null, spend: spendByRange[range], spendByRange, health: keyHealth(k, now) }
     }),
     mix,
     heatmap,

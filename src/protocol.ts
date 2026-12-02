@@ -48,6 +48,8 @@ export interface ReportKey extends KeyInfo {
   spend: number | null
   /** The same figure for every range, so the Keys view can switch range without a new report. */
   spendByRange: Record<Range, number | null>
+  /** The agent or app the person says uses this key (their own label, e.g. "Claude Code"); null when untagged. */
+  agent: string | null
   health: {
     expiry: 'expired' | 'expiring' | null
     limit: 'exhausted' | 'near' | null
@@ -156,6 +158,8 @@ export interface DeepSeekView {
     daysLeft: number | null
     /** How much the balance dropped since UTC midnight, ignoring top-ups; null before today's first reading. */
     spentToday: number | null
+    /** The last two weeks of readings, oldest first, at most 48 points, for a sparkline. */
+    history: { t: number; total: number }[]
   }[]
   /** When the balance was last read, ms epoch. */
   updatedAt: number | null
@@ -213,6 +217,8 @@ declare module 'orca' {
     /** Validates and stores the given fields (clamping numbers), answers the full settings. */
     'settings.set': { input: Partial<Settings>; output: Settings }
     'report.get': { input: { range: Range; measure: Measure }; output: Report | null }
+    /** Tags a key with the agent or app that uses it (trimmed, at most 40 characters); null or blank clears it. */
+    'key.setAgent': { input: { hash: string; agent: string | null }; output: { ok: true; agent: string | null } }
     'export.csv': { input: { range: Range; kind: ExportKind }; output: CsvExport }
     'refresh': { output: { ok: true } | { ok: false; error: string } }
     /** The DeepSeek account, or null when no DeepSeek key is saved. */

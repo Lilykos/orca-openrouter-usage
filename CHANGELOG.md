@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0
+
+DeepSeek as a first-class account, and spend by agent.
+
+- **DeepSeek in the banner.** With a DeepSeek key saved, a small chip in the banner shows its balance and days left, and turns amber when it runs short. Click it to jump to the DeepSeek card.
+- **Today adds both accounts.** With a DeepSeek balance in dollars, Today shows OpenRouter plus DeepSeek (the same figure as the status bar) with each account's share underneath. The month tile says it is OpenRouter's.
+- **A clearer DeepSeek card.** It starts open, shows a balance line for the last two weeks, marks spent today as an estimate, and explains in plain text, not a hover, that DeepSeek only shares a balance and spend is worked out from how it drops.
+- **Add DeepSeek without leaving Usage.** Until a key is saved, a slim "Track DeepSeek too" strip offers it, with the key form right there; × hides it for good, and Settings still has the option.
+- **DeepSeek low-balance alert.** The Low balance setting now also covers a DeepSeek balance in dollars, and a used-up balance notifies too. One notification per drop, again only after it recovered.
+- **Accounts in Settings.** OpenRouter and DeepSeek are listed the same way: a status badge (Connected, Key rejected, Not connected), the masked key, and what the plugin reads with it.
+- **Spend by agent.** OpenRouter reports no per-session or per-agent data, so you label keys instead: open a key on the Keys tab, set **Used by** (Claude Code, Codex, n8n, anything you type), and Keys shows a stacked bar and list of spend per agent, with the label on each key. Labels stay in the plugin's own storage and go when you switch to another OpenRouter account.
+- No new permissions.
 ## 1.4.0
 
 - Optional **DeepSeek** account. Add a DeepSeek API key under Settings → Account and a collapsible DeepSeek card appears on Usage: its header shows the balance left and today's spend, and open it shows the balance, spent today and days left side by side, with the topped-up and granted amounts and a Top up link. Without a key nothing DeepSeek-related is shown.

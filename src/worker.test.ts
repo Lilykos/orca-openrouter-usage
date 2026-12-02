@@ -521,3 +521,70 @@ test('a DeepSeek key adds its line to the status bar tooltip and its dollars to 
   assert.ok(!lastBar(host).tooltip?.includes('DeepSeek'))
 })
 
+
+// ---- DeepSeek balance history and low-balance alert ----
+
+test('the DeepSeek view carries its readings, oldest first, for a sparkline', async () => {
+  const { worker } = await connected()
+  const ds = { total: '12.50' }
+  await withFetch(withDeepSeek(ds), () => worker.request('deepseek.save', { apiKey: DS }))
+  ds.total = '12.00'
+  await withFetch(withDeepSeek(ds), () => worker.request('refresh'))
+  const h = ((await worker.request('deepseek.get')) as DeepSeekView).balances[0].history
+  assert.deepEqual(h.map((p) => p.total), [12.5, 12])
+  assert.ok(h[0].t < h[1].t)
+})
+
+test('a low DeepSeek balance notifies once, and again only after it recovered', async () => {
+  const { host, worker } = await connected({ lowBalanceUsd: 5 })
+  const ds = { total: '3.00' }
+  const titles = () => host.callsOf('notifications.show').map((c) => String((c as { title: string }).title)).filter((t) => t.includes('DeepSeek'))
+  await withFetch(withDeepSeek(ds), () => worker.request('deepseek.save', { apiKey: DS }))
+  await withFetch(withDeepSeek(ds), () => worker.request('refresh'))
+  assert.deepEqual(titles(), ['DeepSeek balance low'])
+  await withFetch(withDeepSeek(ds), () => worker.request('refresh'))
+  assert.equal(titles().length, 1) // not once per poll
+  ds.total = '20.00'
+  await withFetch(withDeepSeek(ds), () => worker.request('refresh'))
+  ds.total = '2.00'
+  await withFetch(withDeepSeek(ds), () => worker.request('refresh'))
+  assert.equal(titles().length, 2)
+})
+
+test('DeepSeek alerts respect the notifications switch', async () => {
+  const { host, worker } = await connected({ lowBalanceUsd: 5, notifications: false })
+  const ds = { total: '1.00' }
+  await withFetch(withDeepSeek(ds), () => worker.request('deepseek.save', { apiKey: DS }))
+  await withFetch(withDeepSeek(ds), () => worker.request('refresh'))
+  assert.equal(host.callsOf('notifications.show').length, 0)
+})
+
+// ---- labelling a key with the agent that uses it ----
+
+test('a key can be labelled with its agent, and the label shows in the report', async () => {
+  const { worker } = await connected()
+  const first = ((await worker.request('report.get', QUERY)) as Report).keys[0]
+  assert.equal(first.agent, null)
+  assert.deepEqual(await worker.request('key.setAgent', { hash: first.hash, agent: '  Claude   Code ' }), { ok: true, agent: 'Claude Code' })
+  const keys = ((await worker.request('report.get', QUERY)) as Report).keys
+  assert.equal(keys.find((k) => k.hash === first.hash)?.agent, 'Claude Code')
+  assert.equal(keys.filter((k) => k.agent).length, 1)
+  assert.deepEqual(await worker.request('key.setAgent', { hash: first.hash, agent: '' }), { ok: true, agent: null })
+  assert.equal(((await worker.request('report.get', QUERY)) as Report).keys.find((k) => k.hash === first.hash)?.agent, null)
+})
+
+test('an agent label is capped, and a malformed key id is refused', async () => {
+  const { worker } = await connected()
+  const first = ((await worker.request('report.get', QUERY)) as Report).keys[0]
+  const res = (await worker.request('key.setAgent', { hash: first.hash, agent: 'x'.repeat(100) })) as { agent: string }
+  assert.equal(res.agent.length, 40)
+  await assert.rejects(() => worker.request('key.setAgent', { hash: '../evil', agent: 'x' }))
+})
+
+test('labels go when the account changes, since they belong to its keys', async () => {
+  const { host, worker } = await connected()
+  const first = ((await worker.request('report.get', QUERY)) as Report).keys[0]
+  await worker.request('key.setAgent', { hash: first.hash, agent: 'Codex' })
+  await withFetch(fakeFetch(), () => worker.request('keys.save', { mgmtKey: 'sk-or-v1-another-account-key' }))
+  assert.equal(host.data().storage.keyAgents, undefined)
+})

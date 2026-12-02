@@ -18,7 +18,8 @@
 - **Know your runway:** credits left, how long they last at your recent rate, and warnings before they run out.
 - **See where it goes:** spend and tokens by day, model and key, with a 26-week activity heatmap.
 - **Keep keys in check:** per-key limits, monthly budgets and alerts, with CSV exports.
-- **Optional DeepSeek:** add a DeepSeek key to see its balance, today's spend and days left.
+- **Optional DeepSeek:** add a DeepSeek key to see its balance, today's spend and days left beside OpenRouter's, in the banner and in Today.
+- **Spend by agent:** label each key with the agent that uses it and see Claude Code, Codex and the rest side by side.
 - **At a glance:** today's spend in the status bar.
 
 Requires Orca 1.4.248 or later and an OpenRouter **management key** (OpenRouter Settings, Management Keys).
@@ -62,9 +63,9 @@ A worker in Orca polls your accounts every few minutes with read-only `GET` requ
   - **Token mix** as four numbers (cached prompt, uncached prompt, completion, reasoning) with the cache hit rate and the prompt-to-output ratio.
   - A 26-week **activity heatmap**.
   - Token mix and Activity are collapsible, closed by default, each with a one-line summary. Selecting a day switches Models and Token mix to it.
-- **Keys** has its own 7D, 30D and All switch: each key's share of spend, last use, limit meter, and badges only when something needs attention. Click a key for today, this week, this month, all time, its limit, expiry and label. Keys under 1% of spend fold behind a faded button unless they need attention; inactive keys fold under an arrow.
-- **Settings** is grouped into Account, Appearance, Alerts and budgets, Status bar and Data. Account holds OpenRouter and the optional DeepSeek key, each with **Test connection**, **Replace key** and Disconnect or Remove. CSV export is in the ⋯ menu.
-- **Optional DeepSeek**: add a DeepSeek API key and a collapsible DeepSeek card appears with its balance, spent today, days left, topped up and granted amounts, and a **Top up** link. DeepSeek's API reports only a balance, so the plugin reads it every refresh; spent today is the drop since midnight UTC and days left use the last 7 days of readings, ignoring top-ups. Without a key the card is hidden.
+- **Keys** has its own 7D, 30D and All switch. Label a key with the agent that uses it (**Used by**, in its details) and a stacked bar shows spend per agent. Each key shows its share of spend, last use, limit meter, and badges only when something needs attention. Click a key for today, this week, this month, all time, its limit, expiry and label. Keys under 1% of spend fold behind a faded button unless they need attention; inactive keys fold under an arrow.
+- **Settings** is grouped into Accounts, Appearance, Alerts and budgets, Status bar and Data. Accounts lists OpenRouter and the optional DeepSeek key, each with a status badge and **Test connection**, **Replace key** and Disconnect or Remove. CSV export is in the ⋯ menu.
+- **Optional DeepSeek**: add a DeepSeek API key, in Settings or from the "Track DeepSeek too" strip on Usage. A chip in the banner shows its balance, Today adds both accounts, and a collapsible DeepSeek card appears with its balance, spent today, days left, topped up and granted amounts, and a **Top up** link. DeepSeek's API reports only a balance, so the plugin reads it every refresh; spent today is the drop since midnight UTC and days left use the last 7 days of readings, ignoring top-ups. Without a key the card is hidden.
 - A **status bar** item showing only what you spent today (OpenRouter, plus DeepSeek when it is in USD). Its tooltip lists each account's balance and today's spend; clicking it shows or hides the right sidebar. It turns amber or red when credits run low.
 - **Notifications** when credits run low or a daily or monthly budget is passed.
 
@@ -82,7 +83,7 @@ Existing marketplace installs update through Orca's marketplace after its catalo
 
 Open the panel and paste your management key; it is verified with OpenRouter before it is saved. The key is stored in Orca's encrypted secrets (OS keyring) and never leaves the worker process; the panel never sees it. Under Settings → Account you can test the connection, replace the key or disconnect it.
 
-A DeepSeek key is optional and added the same way: Settings → Account → DeepSeek, **Add DeepSeek key**. It is verified once, stored in Orca's encrypted secrets and used only to read the balance.
+A DeepSeek key is optional and added the same way: Settings → Accounts → DeepSeek, **Add DeepSeek key**, or **Add key** on the Usage tab. It is verified once, stored in Orca's encrypted secrets and used only to read the balance.
 
 The rest of Settings holds the refresh interval, the low-balance and daily and monthly budget alerts, notifications, whether the status bar shows today's spend, whether BYOK usage counts, and the banner's colour and Vivid switch.
 
@@ -108,7 +109,7 @@ All numbers come from OpenRouter's `/credits`, `/activity` and `/keys` endpoints
 ## If something looks wrong
 
 - **"OpenRouter rejected this key"**: the key is mistyped or revoked. Paste a new management key in Settings.
-- **"DeepSeek rejected this key"**: replace the DeepSeek key under Settings → Account.
+- **"DeepSeek rejected this key"**: replace the DeepSeek key under Settings → Accounts.
 - **"Can't reach OpenRouter"**: you are offline or OpenRouter is down; the plugin keeps the last data and retries.
 - **"No secure key store"** (Linux): install a keyring service such as gnome-keyring, then save the key again.
 - Days (the daily chart, the heatmap, Today) follow **UTC**; Settings shows when a new day starts for you.

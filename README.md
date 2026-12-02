@@ -1,10 +1,39 @@
+<div align="center">
+
+<img src="images/logo.svg" width="112" alt="OpenRouter Usage logo">
+
 # OpenRouter Usage
 
-![OpenRouter Usage](images/cover.png)
+**Credits, spend and runway for [OpenRouter](https://openrouter.ai), in your [Orca](https://orca.dev) sidebar.**
 
-A sidebar dashboard for [Orca](https://orca.dev) that shows what you spend on [OpenRouter](https://openrouter.ai): credits left, spend, tokens, models and API keys, plus an optional DeepSeek balance.
+[![Release](https://img.shields.io/github/v/release/Lilykos/orca-openrouter-usage?color=7c6cf2)](https://github.com/Lilykos/orca-openrouter-usage/releases)
+[![Panel checks](https://github.com/Lilykos/orca-openrouter-usage/actions/workflows/test.yml/badge.svg)](https://github.com/Lilykos/orca-openrouter-usage/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-7c6cf2)](LICENSE)
+
+</div>
+
+- **Know your runway:** credits left, how long they last at your recent rate, and warnings before they run out.
+- **See where it goes:** spend and tokens by day, model and key, with a 26-week activity heatmap.
+- **Keep keys in check:** per-key limits, monthly budgets and alerts, with CSV exports.
+- **Optional DeepSeek:** add a DeepSeek key to see its balance, today's spend and days left.
+- **At a glance:** today's spend in the status bar.
 
 Requires Orca 1.4.248 or later and an OpenRouter **management key** (OpenRouter Settings, Management Keys).
+
+<table>
+  <tr>
+    <td width="50%"><img src="images/screenshot-overview.png" alt="Usage with a gold banner, warnings and a budget meter"><br><sub><b>Credits, budget and warnings</b></sub></td>
+    <td width="50%"><img src="images/screenshot-models.png" alt="A selected day with its models and token mix"><br><sub><b>A day, its models, its tokens</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="images/screenshot-ledger.png" alt="Token mix and a 26-week activity heatmap"><br><sub><b>Token mix and 26 weeks of activity</b></sub></td>
+    <td width="50%"><img src="images/screenshot-keys.png" alt="Every API key with its own range and limit meters"><br><sub><b>Every key, with its own range</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="images/screenshot-deepseek.png" alt="The optional DeepSeek balance card"><br><sub><b>DeepSeek balance too</b></sub></td>
+    <td width="50%"><img src="images/screenshot-settings.png" alt="Settings with a live banner preview"><br><sub><b>Your key, your rules</b></sub></td>
+  </tr>
+</table>
 
 ## What it shows
 

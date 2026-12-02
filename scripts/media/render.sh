@@ -4,6 +4,7 @@ CH="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 shot() { "$CH" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --virtual-time-budget=8000 "$@" >/dev/null 2>&1; }
 R="file://$PWD/scripts/media"
 shot --window-size=1600,1000 --screenshot=images/cover.png "$R/cover.html"
+shot --window-size=1280,640 --screenshot=images/social-preview.png "$R/social.html"
 shot --default-background-color=00000000 --window-size=256,256 --screenshot=images/icon.png "$R/icon.html"
 shot --window-size=1600,1000 --screenshot=images/screenshot-overview.png "$R/shot.html?t=Credits%2C%20budget%20and%20warnings&c=Balance%20and%20runway%20in%20the%20colour%20you%20pick%2C%20closable%20warnings%2C%20and%20today%20and%20this%20month%20against%20your%20budget.&h=dark,banner=gold,vivid,budget"
 shot --window-size=1600,1000 --screenshot=images/screenshot-models.png "$R/shot.html?t=A%20day%2C%20its%20models%2C%20its%20tokens&c=Click%20a%20bar%20or%20a%20heatmap%20day%20and%20Models%20and%20Token%20mix%20switch%20to%20that%20day.&h=dark,open,pin=3,scroll=h-spend"

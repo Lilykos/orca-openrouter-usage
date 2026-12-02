@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="t">How OpenRouter Usage works</title>
+  <desc id="d">Read-only GET requests go from OpenRouter and optional DeepSeek to the plugin's worker every few minutes. The worker stores snapshots and feeds the Orca panel, the status bar and notifications.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a78bfa" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity=".9"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c4b5fd"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="430" rx="24" fill="url(#bg)"/>
+
+  <!-- column headings -->
+  <g fill="#c7d2fe" font-size="15" letter-spacing="2.4" font-weight="600">
+    <text x="80" y="62">FROM</text>
+    <text x="458" y="62">IN THE BACKGROUND</text>
+    <text x="862" y="62">IN ORCA</text>
+  </g>
+
+  <!-- source cards -->
+  <g>
+    <rect x="60" y="88" width="300" height="150" rx="16" fill="#ffffff" fill-opacity=".06" stroke="#a78bfa" stroke-opacity=".35"/>
+    <text x="84" y="126" fill="#fff" font-size="22" font-weight="700">OpenRouter</text>
+    <g fill="#c7d2fe" font-size="16" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+      <text x="84" y="162">GET /credits</text>
+      <text x="84" y="188">GET /activity</text>
+      <text x="84" y="214">GET /keys</text>
+    </g>
+    <rect x="60" y="270" width="300" height="104" rx="16" fill="#ffffff" fill-opacity=".03" stroke="#ffffff" stroke-opacity=".16" stroke-dasharray="6 6"/>
+    <text x="84" y="306" fill="#fff" font-size="22" font-weight="700">DeepSeek <tspan font-size="14" font-weight="400" fill="#c7d2fe">optional</tspan></text>
+    <text x="84" y="340" fill="#c7d2fe" font-size="16" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">GET /user/balance</text>
+  </g>
+
+  <!-- arrows: sources -> worker -->
+  <g fill="none" stroke="url(#edge)" stroke-width="3" marker-end="url(#arrow)">
+    <path d="M364 163 C 410 163, 412 230, 460 230"/>
+    <path d="M364 322 C 410 322, 412 252, 460 252"/>
+  </g>
+
+  <!-- worker card -->
+  <g>
+    <rect x="462" y="88" width="330" height="286" rx="16" fill="#ffffff" fill-opacity=".06" stroke="#a78bfa" stroke-opacity=".5"/>
+    <text x="492" y="130" fill="#fff" font-size="22" font-weight="700">Worker</text>
+    <text x="492" y="158" fill="#c7d2fe" font-size="16">Polls every 5 minutes (you choose)</text>
+    <g fill="#e0e7ff" font-size="16">
+      <text x="492" y="206">&#8226; Reads only: no writes to any account</text>
+      <text x="492" y="236">&#8226; Keeps its own history for runway</text>
+      <text x="492" y="266">&#8226; Works out today, the month and</text>
+      <text x="492" y="288">   each key's share of spend</text>
+      <text x="492" y="318">&#8226; Keys stay in the OS keyring</text>
+    </g>
+  </g>
+
+  <!-- arrows: worker -> Orca -->
+  <g fill="none" stroke="url(#edge)" stroke-width="3" marker-end="url(#arrow)">
+    <path d="M794 165 C 830 165, 832 150, 862 150"/>
+    <path d="M794 235 C 830 235, 832 240, 862 240"/>
+    <path d="M794 305 C 830 305, 832 330, 862 330"/>
+  </g>
+
+  <!-- Orca outputs -->
+  <g>
+    <rect x="864" y="108" width="276" height="84" rx="14" fill="#ffffff" fill-opacity=".06" stroke="#a78bfa" stroke-opacity=".35"/>
+    <text x="888" y="140" fill="#fff" font-size="19" font-weight="700">Usage panel</text>
+    <text x="888" y="168" fill="#c7d2fe" font-size="15">Credits banner, tabs, charts, keys</text>
+
+    <rect x="864" y="200" width="276" height="70" rx="14" fill="#ffffff" fill-opacity=".06" stroke="#a78bfa" stroke-opacity=".35"/>
+    <text x="888" y="232" fill="#fff" font-size="19" font-weight="700">Status bar</text>
+    <text x="888" y="256" fill="#c7d2fe" font-size="15">Today's spend, at a glance</text>
+
+    <rect x="864" y="282" width="276" height="92" rx="14" fill="#ffffff" fill-opacity=".06" stroke="#a78bfa" stroke-opacity=".35"/>
+    <text x="888" y="314" fill="#fff" font-size="19" font-weight="700">Warnings &amp; alerts</text>
+    <text x="888" y="342" fill="#c7d2fe" font-size="15">Low credits, budgets, key limits</text>
+    <text x="888" y="362" fill="#c7d2fe" font-size="15">Notifications when they trip</text>
+  </g>
+
+  <text x="80" y="408" fill="#c7d2fe" font-size="15">Your management key never leaves the worker, and the panel only ever sees the numbers.</text>
+</svg>

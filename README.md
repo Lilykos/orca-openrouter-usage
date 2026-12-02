@@ -8,7 +8,10 @@
 
 [![Release](https://img.shields.io/github/v/release/Lilykos/orca-openrouter-usage?color=7c6cf2)](https://github.com/Lilykos/orca-openrouter-usage/releases)
 [![Panel checks](https://github.com/Lilykos/orca-openrouter-usage/actions/workflows/test.yml/badge.svg)](https://github.com/Lilykos/orca-openrouter-usage/actions/workflows/test.yml)
+[![Orca](https://img.shields.io/badge/Orca-1.4.248%2B-7c6cf2)](https://orca.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7c6cf2)](LICENSE)
+
+[Features](#what-it-shows) · [How it works](#how-it-works) · [Install](#install) · [Setup](#setup) · [Data and limits](#data-and-limits) · [Develop](#develop)
 
 </div>
 
@@ -19,6 +22,12 @@
 - **At a glance:** today's spend in the status bar.
 
 Requires Orca 1.4.248 or later and an OpenRouter **management key** (OpenRouter Settings, Management Keys).
+
+```
+orca plugin install Lilykos/orca-openrouter-usage
+```
+
+Orca shows what the plugin can access and asks you to approve it. Then paste your management key in the panel.
 
 <table>
   <tr>
@@ -34,6 +43,12 @@ Requires Orca 1.4.248 or later and an OpenRouter **management key** (OpenRouter 
     <td width="50%"><img src="images/screenshot-settings.png" alt="Settings with a live banner preview"><br><sub><b>Your key, your rules</b></sub></td>
   </tr>
 </table>
+
+## How it works
+
+<p align="center"><img src="images/how-it-works.svg" alt="Diagram: OpenRouter and optional DeepSeek feed a background worker, which feeds the Orca panel, status bar and alerts" width="100%"></p>
+
+A worker in Orca polls your accounts every few minutes with read-only `GET` requests and keeps its own history. It talks only to OpenRouter and, if you add one, DeepSeek. The panel only ever sees the numbers, never your key.
 
 ## What it shows
 

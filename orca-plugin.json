@@ -14,7 +14,7 @@
   "icon": "images/icon.png",
   "cover": {
     "path": "images/cover.png",
-    "alt": "OpenRouter Usage: an orca whose fin fans connectors out to several models, with chips for Credits & runway, Models & tokens, API keys & limits and DeepSeek balance"
+    "alt": "OpenRouter Usage: an orca whose fin fans connectors out to models, with chips for Credits & runway, Models & tokens, API keys & limits and DeepSeek balance"
   },
   "screenshots": [
     {

@@ -11,7 +11,9 @@ DeepSeek as a first-class account, and spend by agent.
 - **DeepSeek low-balance alert.** The Low balance setting now also covers a DeepSeek balance in dollars, and a used-up balance notifies too. One notification per drop, again only after it recovered.
 - **Accounts in Settings.** OpenRouter and DeepSeek are listed the same way: a status badge (Connected, Key rejected, Not connected), the masked key, and what the plugin reads with it.
 - **Spend by agent.** OpenRouter reports no per-session or per-agent data, so you label keys instead: open a key on the Keys tab, set **Used by** (Claude Code, Codex, n8n, anything you type), and Keys shows a stacked bar and list of spend per agent, with the label on each key. Labels stay in the plugin's own storage and go when you switch to another OpenRouter account.
+- **A new look.** A new logo: a leaping orca whose tail fans out into connectors, one per model. It is the plugin's icon, cover and GitHub logo, and the credits banner now carries the same orca, tinted by whichever banner colour you pick (quiet or Vivid, light or dark). All six listing screenshots are new.
 - No new permissions.
+
 ## 1.4.0
 
 - Optional **DeepSeek** account. Add a DeepSeek API key under Settings → Account and a collapsible DeepSeek card appears on Usage: its header shows the balance left and today's spend, and open it shows the balance, spent today and days left side by side, with the topped-up and granted amounts and a Top up link. Without a key nothing DeepSeek-related is shown.

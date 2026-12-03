@@ -99,7 +99,7 @@ main > * { min-width: 0; }
 
 /* ---------- banner ---------- */
 .banner { position: relative; overflow: hidden; border-radius: 10px; padding: 12px 14px 13px; background: var(--bn-bg); box-shadow: inset 0 0 0 1px var(--bn-line); color: var(--bn-fg); }
-.bn-motif { position: absolute; right: 0; top: 0; height: 100%; width: min(62%, 280px); color: var(--bn-motif); pointer-events: none;
+.bn-motif { position: absolute; right: 4px; top: 36px; height: calc(100% - 40px); width: min(58%, 220px); color: var(--bn-motif); pointer-events: none;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 55%); mask-image: linear-gradient(90deg, transparent 0%, #000 55%); }
 .banner > :not(.bn-motif) { position: relative; }
 .bn-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
@@ -361,7 +361,7 @@ html:not(.light) .kav { color: hsl(var(--h) 70% 72%); background: hsl(var(--h) 5
 /* ---------- accounts: OpenRouter and DeepSeek share one visual language ---------- */
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
 .dot.ds { background: var(--ds); }
-.bn-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
+.bn-bottom { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
 .bn-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--bn-line); background: var(--bn-btn); color: var(--bn-fg); border-radius: 999px; padding: 0 9px; min-height: 22px; font-size: 11.5px; font-weight: 500; cursor: pointer; font-variant-numeric: tabular-nums; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bn-chip:hover { background: color-mix(in srgb, var(--bn-fg) 16%, transparent); }
 .bn-chip .dot { background: #5eead4; }
@@ -436,14 +436,22 @@ const ICON = {
   chev: '<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
   x: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>'
 };
-// The fan-out motif: one input splitting into many models. Thin, faded, decorative.
-const MOTIF = `<svg class="bn-motif" viewBox="0 0 240 120" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
-  <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.1">
-    ${[10, 30, 50, 70, 90, 110].map((y, k) => `<path d="M70 60 C 125 60, 135 ${y}, 196 ${y}" stroke-opacity="${[.34, .28, .4, .3, .24, .2][k]}"/><path d="M196 ${y} H 240" stroke-opacity=".16" stroke-dasharray="1.5 5"/>`).join('')}
+// The logo's orca, tinted by the banner colour: its tail fans out into connectors, each ending in a model. Decorative.
+const MOTIF = `<svg class="bn-motif" viewBox="6 14 230 236" preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">
+  <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4" stroke-opacity=".5">
+    <path d="M79.3 149.6 C58.7 151.4 38.2 155.4 18.4 161.4"/><path d="M93.0 155.7 C72.2 166.3 52.4 179.1 34.3 193.8"/>
+    <path d="M99.5 164.0 C84.2 181.6 70.6 200.9 59.3 221.3"/><path d="M102.1 178.7 C95.3 198.3 90.6 218.6 88.1 239.1"/>
   </g>
-  <g fill="currentColor"><circle cx="70" cy="60" r="12" fill-opacity=".08"/><circle cx="70" cy="60" r="3.5" fill-opacity=".45"/>
-    ${[10, 30, 50, 70, 90, 110].map((y, k) => `<circle cx="196" cy="${y}" r="2.4" fill-opacity="${[.4, .32, .45, .34, .28, .22][k]}"/>`).join('')}
-  </g></svg>`;
+  <g fill="currentColor">
+    <g fill-opacity=".14"><circle cx="18.4" cy="161.4" r="12"/><circle cx="34.3" cy="193.8" r="12"/><circle cx="59.3" cy="221.3" r="12"/><circle cx="88.1" cy="239.1" r="12"/></g>
+    <g fill-opacity=".7"><circle cx="18.4" cy="161.4" r="5.5"/><circle cx="34.3" cy="193.8" r="5.5"/><circle cx="59.3" cy="221.3" r="5.5"/><circle cx="88.1" cy="239.1" r="5.5"/></g>
+  </g>
+  <g transform="translate(154 108) rotate(-38) scale(0.88) translate(-110 -100)" fill="currentColor">
+    <path fill-opacity=".3" d="M210 100 C208 86 192 74 170 72 C152 71 138 72 126 74 C120 52 112 26 104 8 C101 4 96 6 97 12 C98 36 98 58 90 78 C74 86 58 94 42 100 C34 96 24 89 12 82 C14 90 18 98 24 106 C18 114 14 122 12 130 C24 123 34 116 42 112 C70 124 110 132 146 128 C176 124 200 114 208 106 C210 104 210 102 210 100 Z"/>
+    <ellipse cx="172" cy="88" rx="15" ry="6" transform="rotate(-10 172 88)" fill-opacity=".75"/>
+    <path fill-opacity=".6" d="M207 106 C196 117 176 124 146 127 C122 129 100 126 76 112 C96 117 118 120 140 120 C170 119 190 114 207 106 Z"/>
+  </g>
+</svg>`;
 
 const state = {
   tab: 'usage',
@@ -2104,6 +2112,8 @@ if (previewOpen) state.open = { mix: true, heat: true, inactive: true, ds: true 
 // #tab=keys selects a tab for this load only; it is not written to prefs.
 const hashTab = (location.hash.match(/(?:^#|,)tab=([a-z]+)/) || [])[1];
 if (TABS.some(([id]) => id === hashTab)) state.tab = hashTab;
+// #nohint starts with the DeepSeek invitation closed, for screenshots about something else (like #tab=, it is only read from the URL hash).
+if (/(?:^#|,)nohint(?:,|$)/.test(location.hash)) state.dsHintDismissed = true;
 host().on('report.changed', () => { if (state.status && state.status.configured) loadReport(true); });
 host().on('status.changed', (s) => {
   state.status = s;

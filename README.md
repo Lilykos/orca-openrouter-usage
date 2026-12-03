@@ -37,11 +37,11 @@ Orca shows what the plugin can access and asks you to approve it. Then paste you
   </tr>
   <tr>
     <td width="50%"><img src="images/screenshot-ledger.png" alt="Token mix and a 26-week activity heatmap"><br><sub><b>Token mix and 26 weeks of activity</b></sub></td>
-    <td width="50%"><img src="images/screenshot-keys.png" alt="Every API key with its own range and limit meters"><br><sub><b>Every key, with its own range</b></sub></td>
+    <td width="50%"><img src="images/screenshot-keys.png" alt="Spend by agent as a stacked bar, then every API key with its agent label and limit meter"><br><sub><b>Every key, and the agent behind it</b></sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="images/screenshot-deepseek.png" alt="The optional DeepSeek balance card"><br><sub><b>DeepSeek balance too</b></sub></td>
-    <td width="50%"><img src="images/screenshot-settings.png" alt="Settings with a live banner preview"><br><sub><b>Your key, your rules</b></sub></td>
+    <td width="50%"><img src="images/screenshot-deepseek.png" alt="A DeepSeek chip in the banner, Today adding both accounts, and the DeepSeek card with a balance line"><br><sub><b>OpenRouter and DeepSeek side by side</b></sub></td>
+    <td width="50%"><img src="images/screenshot-settings.png" alt="Settings with OpenRouter and DeepSeek listed as connected accounts and a live banner preview"><br><sub><b>Two accounts, your rules</b></sub></td>
   </tr>
 </table>
 

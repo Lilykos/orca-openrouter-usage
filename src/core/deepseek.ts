@@ -151,6 +151,87 @@ export function balanceHistory(snapshots: DeepSeekSnapshot[], currency: string, 
   return out
 }
 
+/** What one UTC day looked like for a balance: how much it dropped, and how much was added. */
+export interface DsDay { spent: number; toppedUp: number }
+/** Per currency, per UTC date ('YYYY-MM-DD'). */
+export type DsDays = Record<string, Record<string, DsDay>>
+
+const KEEP_DAY_RECORDS = 120
+const r4 = (n: number): number => Math.round(n * 10_000) / 10_000
+const dayOf = (t: number): string => new Date(t).toISOString().slice(0, 10)
+
+/**
+ * Folds one new reading into the daily records: a drop since the previous reading of that currency counts
+ * as spend and a rise as a top-up, both on the day of the new reading. Returns a new object.
+ */
+export function addToDays(days: DsDays, prev: DeepSeekSnapshot | undefined, cur: DeepSeekSnapshot): DsDays {
+  const out: DsDays = { ...days, [cur.currency]: { ...(days[cur.currency] ?? {}) } }
+  const byDate = out[cur.currency]
+  const date = dayOf(cur.t)
+  const row = { ...(byDate[date] ?? { spent: 0, toppedUp: 0 }) }
+  if (prev) {
+    const delta = cur.total - prev.total
+    if (delta < 0) row.spent = r4(row.spent - delta)
+    else if (delta > 0) row.toppedUp = r4(row.toppedUp + delta)
+  }
+  byDate[date] = row
+  const dates = Object.keys(byDate).sort()
+  for (const d of dates.slice(0, Math.max(0, dates.length - KEEP_DAY_RECORDS))) delete byDate[d]
+  return out
+}
+
+/** Rebuilds the daily records from stored readings (for accounts tracked before daily records existed). */
+export function daysFromSnapshots(snapshots: DeepSeekSnapshot[]): DsDays {
+  let days: DsDays = {}
+  const last: Record<string, DeepSeekSnapshot> = {}
+  for (const s of [...snapshots].sort((a, b) => a.t - b.t)) {
+    days = addToDays(days, last[s.currency], s)
+    last[s.currency] = s
+  }
+  return days
+}
+
+export interface DsStats {
+  spent7d: number | null
+  spentMonth: number | null
+  toppedUp30d: number
+  /** Spend in the rest of the UTC month at the recent rate, added to what is spent already; null without a rate. */
+  projectedMonth: number | null
+  /** The last 14 UTC days, oldest first, zero where nothing was seen. */
+  daily: { date: string; spent: number }[]
+  /** The first day any reading was kept for, or null. */
+  trackedSince: string | null
+  /** The UTC date the balance runs out at the recent rate, or null. */
+  runsOutOn: string | null
+}
+
+/** Everything that can be worked out from the daily records for one currency. */
+export function dsStats(days: DsDays, currency: string, now: number, total: number, burn: number | null, daysLeft: number | null): DsStats {
+  const byDate = days[currency] ?? {}
+  const dates = Object.keys(byDate).sort()
+  const today = dayOf(now)
+  const back = (n: number): string => dayOf(now - n * DAY_MS)
+  const sumSince = (from: string, f: (d: DsDay) => number): number => r4(dates.filter((d) => d >= from && d <= today).reduce((a, d) => a + f(byDate[d]), 0))
+  const month = today.slice(0, 7)
+  const spentMonth = r4(dates.filter((d) => d.startsWith(month)).reduce((a, d) => a + byDate[d].spent, 0))
+  const dayOfMonth = Number(today.slice(8, 10))
+  const dim = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate()
+  const daily: { date: string; spent: number }[] = []
+  for (let i = 13; i >= 0; i--) {
+    const d = back(i)
+    daily.push({ date: d, spent: byDate[d]?.spent ?? 0 })
+  }
+  return {
+    spent7d: dates.length ? sumSince(back(6), (d) => d.spent) : null,
+    spentMonth: dates.length ? spentMonth : null,
+    toppedUp30d: sumSince(back(29), (d) => d.toppedUp),
+    projectedMonth: burn != null && dates.length ? r4(spentMonth + burn * (dim - dayOfMonth)) : null,
+    daily,
+    trackedSince: dates[0] ?? null,
+    runsOutOn: daysLeft != null && total > 0 ? dayOf(now + daysLeft * DAY_MS) : null,
+  }
+}
+
 /** Masks a key for display: its prefix and last four characters only. */
 export function maskKey(key: string): string {
   const k = key.trim()

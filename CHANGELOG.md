@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0
+
+A simpler banner, and DeepSeek Stats.
+
+- **A simpler banner.** The orca on the left and one number: the credits left across all your accounts (OpenRouter, plus DeepSeek when it is in dollars). The title, the runway line and the Add credits button are gone; the runway warning still appears under the banner when it matters, and **Add OpenRouter credits** and **Top up DeepSeek** are now in the ⋯ menu.
+- **Today lists every connected account.** With a DeepSeek key, Today shows the combined total and one row per account in its own colour (OpenRouter blue, DeepSeek teal). With only OpenRouter it stays as it was.
+- **DeepSeek Stats.** The DeepSeek card is renamed and shows everything that is known or can be worked out: balance, spent today, over 7 days and this month (with a month projection), spend per day for 14 days, the balance trend, when it runs out, the top-ups seen, how long it has been tracked, and what DeepSeek itself reports (status, topped up, granted). Estimates are marked ≈ and kept apart from what DeepSeek reports. Accounts tracked before this version get their daily history rebuilt from the readings already kept.
+- **A different colour.** The DeepSeek card has a teal tint and border so it reads as its own account.
+- The embedded banner font is gone, since the banner has no title any more.
+- No new permissions.
+
 ## 1.5.0
 
 DeepSeek as a first-class account, and spend by agent.

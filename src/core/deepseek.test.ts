@@ -1,5 +1,5 @@
 import { test, assert } from 'orca/testing'
-import { DeepSeekError, addSnapshots, balanceHistory, burnPerDay, getBalance, maskKey, parseBalance, spentSince } from './deepseek'
+import { DeepSeekError, addSnapshots, addToDays, balanceHistory, burnPerDay, daysFromSnapshots, dsStats, getBalance, maskKey, parseBalance, spentSince } from './deepseek'
 
 const H = 3_600_000
 const D = 24 * H
@@ -85,4 +85,42 @@ test('balanceHistory lists one currency oldest first and thins long runs, keepin
   assert.equal(h[47].total, snaps[199].total)
   assert.ok(h.every((p, i) => i === 0 || p.t > h[i - 1].t))
   assert.deepEqual(balanceHistory([{ t: NOW, currency: 'USD', total: 3 }], 'USD'), [{ t: NOW, total: 3 }])
+})
+
+test('daily records count drops as spend and rises as top-ups, on the day of the new reading', () => {
+  const t0 = Date.parse('2026-11-26T10:00:00Z')
+  const snaps = [
+    { t: t0, currency: 'USD', total: 20 },
+    { t: t0 + 2 * H, currency: 'USD', total: 19 },
+    { t: t0 + 4 * H, currency: 'USD', total: 18.5 },
+    { t: t0 + 6 * H, currency: 'USD', total: 28.5 }, // a top-up of 10
+    { t: t0 + 20 * H, currency: 'USD', total: 27.5 }, // next UTC day
+  ]
+  const days = daysFromSnapshots(snaps)
+  assert.deepEqual(days.USD['2026-11-26'], { spent: 1.5, toppedUp: 10 })
+  assert.deepEqual(days.USD['2026-11-27'], { spent: 1, toppedUp: 0 })
+})
+
+test('dsStats sums the week, the month and the top-ups, and projects the month at the recent rate', () => {
+  const now = Date.parse('2026-11-26T12:00:00Z')
+  const days = { USD: { '2026-11-01': { spent: 3, toppedUp: 20 }, '2026-11-22': { spent: 1, toppedUp: 0 }, '2026-11-26': { spent: 0.5, toppedUp: 0 } } }
+  const s = dsStats(days, 'USD', now, 12, 1, 12)
+  assert.equal(s.spent7d, 1.5)
+  assert.equal(s.spentMonth, 4.5)
+  assert.equal(s.toppedUp30d, 20)
+  assert.equal(s.projectedMonth, 4.5 + 4) // four days left at 1 a day
+  assert.equal(s.runsOutOn, '2026-12-08')
+  assert.equal(s.trackedSince, '2026-11-01')
+  assert.equal(s.daily.length, 14)
+  assert.deepEqual(s.daily.at(-1), { date: '2026-11-26', spent: 0.5 })
+})
+
+test('dsStats says nothing it cannot know', () => {
+  const s = dsStats({}, 'USD', Date.parse('2026-11-26T12:00:00Z'), 5, null, null)
+  assert.equal(s.spent7d, null)
+  assert.equal(s.spentMonth, null)
+  assert.equal(s.projectedMonth, null)
+  assert.equal(s.runsOutOn, null)
+  assert.equal(s.trackedSince, null)
+  assert.ok(s.daily.every((d) => d.spent === 0))
 })

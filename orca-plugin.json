@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "openrouter-usage",
   "name": "OpenRouter Usage",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Track OpenRouter credits and runway in your Orca sidebar: spend and tokens by day, model and token mix, a 26-week activity heatmap, spend and limits per API key, spend by agent, budgets with closable warnings, CSV exports and today's spend in the status bar. Add an optional DeepSeek key to see its balance, today's spend and days left beside OpenRouter's; read-only, and your keys stay in Orca's encrypted secret store.",
   "author": {
     "name": "Lilykos",
@@ -19,7 +19,7 @@
   "screenshots": [
     {
       "path": "images/screenshot-overview.png",
-      "alt": "Usage with a vivid gold banner: $33.86 credits left and 42 days of runway, three closable warnings, today and November with a budget meter, and a 30-day chart",
+      "alt": "Usage with a vivid gold banner: the orca and $33.86 credits left, three closable warnings, today and December with a budget meter, and a 30-day chart",
       "caption": "Credits, budget and warnings",
       "theme": "dark"
     },
@@ -43,8 +43,8 @@
     },
     {
       "path": "images/screenshot-deepseek.png",
-      "alt": "Usage in light mode: a DeepSeek chip in the banner, Today adding both accounts ($1.32), and the DeepSeek card with balance, spent today, days left and a trend",
-      "caption": "OpenRouter and DeepSeek side by side",
+      "alt": "Usage in light mode: the banner adding both accounts up, Today split by account, and the teal DeepSeek Stats card with daily spend, balance and estimates",
+      "caption": "OpenRouter and DeepSeek Stats",
       "theme": "light"
     },
     {

@@ -588,3 +588,34 @@ test('labels go when the account changes, since they belong to its keys', async 
   await withFetch(fakeFetch(), () => worker.request('keys.save', { mgmtKey: 'sk-or-v1-another-account-key' }))
   assert.equal(host.data().storage.keyAgents, undefined)
 })
+
+// ---- DeepSeek Stats: worked out from how the balance moves ----
+
+test('DeepSeek Stats count drops as spend and rises as top-ups, and survive a restart of the view', async () => {
+  const { host, worker } = await connected()
+  const ds = { total: '12.50' }
+  await withFetch(withDeepSeek(ds), () => worker.request('deepseek.save', { apiKey: DS }))
+  for (const total of ['12.00', '22.00', '21.50']) {
+    ds.total = total
+    await withFetch(withDeepSeek(ds), () => worker.request('refresh'))
+  }
+  const stats = ((await worker.request('deepseek.get')) as DeepSeekView).balances[0].stats
+  assert.equal(stats.daily.at(-1)?.spent, 1)
+  assert.equal(stats.spentMonth, 1)
+  assert.equal(stats.spent7d, 1)
+  assert.equal(stats.toppedUp30d, 10)
+  assert.ok(stats.trackedSince)
+  // An account tracked before daily records existed gets them rebuilt from its readings.
+  const stored = host.data().storage as Record<string, unknown>
+  delete stored.dsDays
+  const again = ((await worker.request('deepseek.get')) as DeepSeekView).balances[0].stats
+  assert.equal(again.spentMonth, 1)
+})
+
+test('removing the DeepSeek key also forgets its daily records', async () => {
+  const { host, worker } = await connected()
+  await withFetch(withDeepSeek({ total: '5' }), () => worker.request('deepseek.save', { apiKey: DS }))
+  assert.ok((host.data().storage as Record<string, unknown>).dsDays)
+  await worker.request('deepseek.clear')
+  assert.equal((host.data().storage as Record<string, unknown>).dsDays, undefined)
+})

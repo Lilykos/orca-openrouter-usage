@@ -142,6 +142,17 @@ export interface Report {
   stale: { since: number; error: string } | null
 }
 
+/** What can be worked out about a DeepSeek balance from the readings kept: all estimates. */
+export interface DeepSeekStats {
+  spent7d: number | null
+  spentMonth: number | null
+  toppedUp30d: number
+  projectedMonth: number | null
+  daily: { date: string; spent: number }[]
+  trackedSince: string | null
+  runsOutOn: string | null
+}
+
 /** The optional DeepSeek account, or null in requests when no DeepSeek key is saved. */
 export interface DeepSeekView {
   /** The saved key, masked (e.g. sk-…cdef). */
@@ -160,6 +171,7 @@ export interface DeepSeekView {
     spentToday: number | null
     /** The last two weeks of readings, oldest first, at most 48 points, for a sparkline. */
     history: { t: number; total: number }[]
+    stats: DeepSeekStats
   }[]
   /** When the balance was last read, ms epoch. */
   updatedAt: number | null

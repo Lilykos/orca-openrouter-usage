@@ -75,7 +75,7 @@ if (!chrome) {
 // ---- 2. every view renders what it should, with no junk values ----
 section('Views')
 const views = [
-  ['usage', 'dark', ['OpenRouter Usage', 'Credits left', 'Add credits', 'Spend', 'on pace for', 'Models', 'Token mix', 'cache hit', 'Activity']],
+  ['usage', 'dark', ['Credits left', 'Spend', 'on pace for', 'Models', 'Token mix', 'cache hit', 'Activity']],
   ['usage, light', 'light', ['Credits left', 'Token mix', 'Activity']],
   ['comparison', 'dark', ['previous 7'], { range: '7d' }],
   ['comparison needs history', 'dark,new', ['after more history'], { range: '7d' }],
@@ -94,12 +94,12 @@ const views = [
   ['empty range', 'dark,empty', ['No models in this range']],
   ['stale data', 'dark,stale', ['cached data']],
   ['low balance', 'dark,low', ['days left', 'until around']],
-  ['new account (usage)', 'dark,new', ['No models', 'No recent spend']],
+  ['new account (usage)', 'dark,new', ['No models', 'Credits left']],
   ['new account (keys)', 'dark,new,tab=keys', ['No API keys']],
   ['offline', 'dark,offline', ["Couldn't load your usage"]],
-  ['DeepSeek card with a saved key', 'dark,deepseek', ['DeepSeek', '$12.50 left · ≈$0.90 today', 'Today · both accounts', 'DeepSeek ≈$0.90', '· OpenRouter']],
-  ['DeepSeek card opened', 'dark,deepseek,open', ['Balance', 'Spent today', 'Days left', 'Topped up', 'Top up', 'only shares your balance', 'Balance, last']],
-  ['DeepSeek in the banner', 'dark,deepseek', ['DeepSeek $12.50 · 10 d']],
+  ['DeepSeek card with a saved key', 'dark,deepseek', ['DeepSeek', '$12.50 left · ≈$0.90 today', 'Today · all accounts', 'DeepSeek', '≈$0.90', '· OpenRouter']],
+  ['DeepSeek card opened', 'dark,deepseek,open', ['Balance', 'Spent today', 'Days left', 'Topped up', 'Top up', 'only shares your balance', 'Balance, last', 'DeepSeek Stats', 'Last 7 days', 'This month', 'Spent per day', 'From DeepSeek', 'Worked out here', 'Runs out around']],
+  ['the banner adds both accounts up', 'dark,deepseek', ['Credits left · all accounts']],
   ['keys labelled by agent', 'dark,tab=keys,agents', ['Claude Code', 'Codex', 'n8n', 'Not labelled']],
   ['keys with no labels hint at it', 'dark,tab=keys', ['set “Used by”']],
   ['Usage invites a DeepSeek key', 'dark', ['Track DeepSeek too', 'Add key']],
@@ -338,8 +338,6 @@ try {
     await click('[data-act="menu"]');
     document.body.click(); await wait(250);
     check('clicking elsewhere closes the menu', !$('.menu'));
-    await document.fonts.ready;
-    check('the banner title uses its embedded font', document.fonts.check('600 18px "OR Title"') && getComputedStyle($('.bn-title')).fontFamily.startsWith('"OR Title"'));
     document.documentElement.style.setProperty('--orca-font-sans', 'monospace');
     check('the panel follows Orca font preferences', getComputedStyle(document.body).fontFamily.includes('monospace'));
   `))
@@ -358,12 +356,14 @@ try {
     await click('[data-act="tab"][data-val="usage"]');
     check('and its balance card appears on Usage, open, with a summary', !!$('#h-ds') && /\\$12.50 left/.test($('#h-ds').closest('section').innerText) && !!$('#b-ds') && /Spent today/.test($('#b-ds').innerText) && /Days left/.test($('#b-ds').innerText));
     check('with a balance line and a visible explanation', !!$('#b-ds .ds-spark') && /only shares your balance/.test($('#b-ds').innerText));
-    check('the banner carries a DeepSeek chip and Today adds both accounts', /DeepSeek \\$12.50/.test($('.bn-chip').innerText) && /both accounts/.test(txt()) && !$('.dshint'));
+    check('the banner adds both accounts up and Today lists each account', /all accounts/.test($('.banner').innerText) && document.querySelectorAll('.acct').length === 2 && /OpenRouter/.test($('.accts').innerText) && /DeepSeek/.test($('.accts').innerText) && !$('.dshint'));
+    check('the card is called DeepSeek Stats, with estimates and what DeepSeek reports kept apart', /DeepSeek Stats/.test($('#h-ds').innerText) && /From DeepSeek/.test($('#b-ds').innerText) && /Worked out here/.test($('#b-ds').innerText) && !!$('#b-ds .ds-bars') && !!$('.ucard.ds'));
     await click('[data-act="toggle"][data-val="ds"]');
     check('its arrow folds the card and brings it back', !$('#b-ds'));
     await click('[data-act="toggle"][data-val="ds"]');
-    await click('[data-act="goto-ds"]');
-    check('the banner chip opens the card', !!$('#b-ds'));
+    await click('[data-act="menu"]');
+    check('the menu offers to top up each account', /Add OpenRouter credits/.test($('.menu').innerText) && /Top up DeepSeek/.test($('.menu').innerText));
+    await click('[data-act="menu"]');
     await click('[data-act="tab"][data-val="settings"]');
     await click('[data-act="ds-remove"]');
     check('removing the DeepSeek key asks first', !!$('[data-act="ds-remove-yes"]'));
@@ -371,7 +371,7 @@ try {
     await click('[data-act="tab"][data-val="usage"]');
     check('removing it hides the card again', !$('#h-ds'));
     await click('[data-act="tab"][data-val="settings"]');
-    const top = () => $('.banner[aria-label="Credits"]').className;
+    const top = () => $('.banner[aria-label="Credits left"]').className;
     const preview = () => document.querySelectorAll('.bn-preview');
     check('Settings shows exactly one banner preview', preview().length === 1 && preview()[0].getAttribute('aria-hidden') === 'true' && !preview()[0].querySelector('[data-fk]'));
     check('the banner starts purple and quiet', /\\bc-purple\\b/.test(top()) && !/\\bvivid\\b/.test(top()));
@@ -406,7 +406,7 @@ try {
     $('#ds-key').value = 'bad'; await click('[data-act="ds-save"]'); await wait(700);
     check('a rejected key keeps the form open with its reason', !!$('.dshint #ds-key') && /rejected/.test($('.dshint').innerText));
     $('#ds-key').value = 'sk-good-deepseek-key'; await click('[data-act="ds-save"]'); await wait(1200);
-    check('a good key replaces the hint with the DeepSeek card, no trip to Settings', !$('.dshint') && !!$('#b-ds') && /Both accounts|both accounts/.test(txt()) && !!$('.bn-chip'));
+    check('a good key replaces the hint with the DeepSeek card, no trip to Settings', !$('.dshint') && !!$('#b-ds') && /all accounts/.test($('.banner').innerText));
   `))
   report(drive('dark', `
     localStorage.clear();

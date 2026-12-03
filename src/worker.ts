@@ -5,14 +5,14 @@ import type { BannerColor, DayRow, DeepSeekView, KeyInfo, Measure, Range, Report
 import { OpenRouterError, createClient, getActivity, getCredits, getKeyActivity, getKeyMeta, listKeys } from './core/openrouter'
 import { buildReport, keyMayHaveRecentActivity, normalizeActivity, normalizeKeys, todaySpend } from './core/report'
 import { addSnapshot, mergeDays, pruneRows, type Snapshot } from './core/history'
-import { addSnapshots, balanceHistory, burnPerDay, spentSince, describeDeepSeekError, getBalance, maskKey, DeepSeekError, type DeepSeekAccount, type DeepSeekSnapshot } from './core/deepseek'
+import { addSnapshots, addToDays, balanceHistory, burnPerDay, daysFromSnapshots, dsStats, spentSince, describeDeepSeekError, getBalance, maskKey, DeepSeekError, type DeepSeekAccount, type DeepSeekSnapshot, type DsDays } from './core/deepseek'
 import { reportCsv } from './core/csv'
 
 const MGMT_KEY = 'mgmtKey'
 const KEY_LABEL = 'keyLabel'
 const DS_KEY = 'deepseekKey'
 /** Storage for the optional DeepSeek account; all of it goes when its key is removed. */
-const DS_STORE = ['dsLabel', 'dsCache', 'dsSnapshots', 'dsMeta']
+const DS_STORE = ['dsLabel', 'dsCache', 'dsSnapshots', 'dsMeta', 'dsDays']
 
 interface Cache {
   credits: { totalCredits: number; totalUsage: number } | null
@@ -439,8 +439,12 @@ export default function activate(orca: OrcaWorkerApi): void {
       const account = await getBalance(key)
       if (mine !== dsEpoch) return
       const now = Date.now()
+      const before = await load<DeepSeekSnapshot[]>('dsSnapshots', [])
+      let days = (await orca.storage.get('dsDays')) == null ? daysFromSnapshots(before) : await load<DsDays>('dsDays', {})
+      for (const b of account.balances) days = addToDays(days, [...before].reverse().find((s) => s.currency === b.currency), { t: now, currency: b.currency, total: b.total })
       await orca.storage.set('dsCache', { ...account, at: now } as never)
-      await orca.storage.set('dsSnapshots', addSnapshots(await load<DeepSeekSnapshot[]>('dsSnapshots', []), account, now) as never)
+      await orca.storage.set('dsSnapshots', addSnapshots(before, account, now) as never)
+      await orca.storage.set('dsDays', days as never)
       await orca.storage.set('dsMeta', { error: null, authFailed: false } as never)
     } catch (e) {
       if (mine !== dsEpoch) return
@@ -455,13 +459,15 @@ export default function activate(orca: OrcaWorkerApi): void {
     const snaps = await load<DeepSeekSnapshot[]>('dsSnapshots', [])
     const meta = await load<DsMeta>('dsMeta', { error: null, authFailed: false })
     const now = Date.now()
+    // Accounts tracked before daily records existed get them rebuilt from the readings kept.
+    const days = (await orca.storage.get('dsDays')) == null ? daysFromSnapshots(snaps) : await load<DsDays>('dsDays', {})
     return {
       label: await load<string>('dsLabel', 'DeepSeek key'),
       available: cache ? cache.available : null,
       balances: (cache?.balances ?? []).map((b) => {
         const burn = burnPerDay(snaps, b.currency, now)
         const midnight = Date.parse(new Date(now).toISOString().slice(0, 10) + 'T00:00:00Z')
-        return { ...b, burnPerDay: burn, daysLeft: burn && burn > 0 ? b.total / burn : null, spentToday: spentSince(snaps, b.currency, midnight), history: balanceHistory(snaps, b.currency) }
+        return { ...b, burnPerDay: burn, daysLeft: burn && burn > 0 ? b.total / burn : null, spentToday: spentSince(snaps, b.currency, midnight), history: balanceHistory(snaps, b.currency), stats: dsStats(days, b.currency, now, b.total, burn, burn && burn > 0 ? b.total / burn : null) }
       }),
       updatedAt: cache ? cache.at : null,
       error: meta.error,
@@ -488,6 +494,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     await orca.storage.set('dsLabel', label as never)
     await orca.storage.set('dsCache', { ...account, at: now } as never)
     await orca.storage.set('dsSnapshots', addSnapshots([], account, now) as never)
+    await orca.storage.set('dsDays', daysFromSnapshots(account.balances.map((b) => ({ t: now, currency: b.currency, total: b.total }))) as never)
     await orca.storage.set('dsMeta', { error: null, authFailed: false } as never)
     orca.panels.post('report.changed', { at: now })
     detach(updateStatusBar())

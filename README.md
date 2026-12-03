@@ -18,7 +18,7 @@
 - **Know your runway:** credits left, how long they last at your recent rate, and warnings before they run out.
 - **See where it goes:** spend and tokens by day, model and key, with a 26-week activity heatmap.
 - **Keep keys in check:** per-key limits, monthly budgets and alerts, with CSV exports.
-- **Optional DeepSeek:** add a DeepSeek key to see its balance, today's spend and days left beside OpenRouter's, in the banner and in Today.
+- **Optional DeepSeek:** add a DeepSeek key to see its balance, today's spend and days left beside OpenRouter's: the banner adds the balances up and Today lists each account.
 - **Spend by agent:** label each key with the agent that uses it and see Claude Code, Codex and the rest side by side.
 - **At a glance:** today's spend in the status bar.
 
@@ -32,7 +32,7 @@ Orca shows what the plugin can access and asks you to approve it. Then paste you
 
 <table>
   <tr>
-    <td width="50%"><img src="images/screenshot-overview.png" alt="Usage with a gold banner, warnings and a budget meter"><br><sub><b>Credits, budget and warnings</b></sub></td>
+    <td width="50%"><img src="images/screenshot-overview.png" alt="Usage with a gold banner showing the orca and credits left, warnings and a budget meter"><br><sub><b>Credits, budget and warnings</b></sub></td>
     <td width="50%"><img src="images/screenshot-models.png" alt="A selected day with its models and token mix"><br><sub><b>A day, its models, its tokens</b></sub></td>
   </tr>
   <tr>
@@ -40,7 +40,7 @@ Orca shows what the plugin can access and asks you to approve it. Then paste you
     <td width="50%"><img src="images/screenshot-keys.png" alt="Spend by agent as a stacked bar, then every API key with its agent label and limit meter"><br><sub><b>Every key, and the agent behind it</b></sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="images/screenshot-deepseek.png" alt="A DeepSeek chip in the banner, Today adding both accounts, and the DeepSeek card with a balance line"><br><sub><b>OpenRouter and DeepSeek side by side</b></sub></td>
+    <td width="50%"><img src="images/screenshot-deepseek.png" alt="The banner adding both accounts up, Today split by account, and the DeepSeek Stats card"><br><sub><b>OpenRouter and DeepSeek side by side</b></sub></td>
     <td width="50%"><img src="images/screenshot-settings.png" alt="Settings with OpenRouter and DeepSeek listed as connected accounts and a live banner preview"><br><sub><b>Two accounts, your rules</b></sub></td>
   </tr>
 </table>
@@ -53,7 +53,7 @@ A worker in Orca polls your accounts every few minutes with read-only `GET` requ
 
 ## What it shows
 
-- The **credits banner** with the **OpenRouter Usage** title, the credits left, how long they last at your recent rate, and an **Add credits** button. Its colour is a setting (purple, gold, teal, rose or graphite) with a **Vivid** switch; Settings shows a half-size live preview.
+- The **credits banner**: the orca and one number, the credits left across every account that can be added up (OpenRouter, plus DeepSeek when it is in dollars). Its colour is a setting (purple, gold, teal, rose or graphite) with a **Vivid** switch; Settings shows a half-size live preview. Top up either account from the ⋯ menu.
 - **Warnings** under the banner, each closable with an ×: credits running short, keys near or at their limit, keys expiring or expired, a passed monthly budget, and DeepSeek running low, used up or rejected.
 - Three tabs: **Usage**, **Keys** and **Settings**.
 - **Usage**
@@ -65,7 +65,7 @@ A worker in Orca polls your accounts every few minutes with read-only `GET` requ
   - Token mix and Activity are collapsible, closed by default, each with a one-line summary. Selecting a day switches Models and Token mix to it.
 - **Keys** has its own 7D, 30D and All switch. Label a key with the agent that uses it (**Used by**, in its details) and a stacked bar shows spend per agent. Each key shows its share of spend, last use, limit meter, and badges only when something needs attention. Click a key for today, this week, this month, all time, its limit, expiry and label. Keys under 1% of spend fold behind a faded button unless they need attention; inactive keys fold under an arrow.
 - **Settings** is grouped into Accounts, Appearance, Alerts and budgets, Status bar and Data. Accounts lists OpenRouter and the optional DeepSeek key, each with a status badge and **Test connection**, **Replace key** and Disconnect or Remove. CSV export is in the ⋯ menu.
-- **Optional DeepSeek**: add a DeepSeek API key, in Settings or from the "Track DeepSeek too" strip on Usage. A chip in the banner shows its balance, Today adds both accounts, and a collapsible DeepSeek card appears with its balance, spent today, days left, topped up and granted amounts, and a **Top up** link. DeepSeek's API reports only a balance, so the plugin reads it every refresh; spent today is the drop since midnight UTC and days left use the last 7 days of readings, ignoring top-ups. Without a key the card is hidden.
+- **Optional DeepSeek**: add a DeepSeek API key, in Settings or from the "Track DeepSeek too" strip on Usage. The banner adds its balance to OpenRouter's and Today lists each account in its own colour. A **DeepSeek Stats** card, tinted teal, shows what DeepSeek reports (balance, topped up, granted, status) and what is worked out here from how the balance moves: spent today, over 7 days and this month, a daily spend chart for 14 days, the balance trend, a month projection, when it runs out, and the top-ups seen. DeepSeek's API reports only a balance, so every spend figure is an estimate that starts from the day tracking began; top-ups are not counted as spend. Without a key the card is hidden.
 - A **status bar** item showing only what you spent today (OpenRouter, plus DeepSeek when it is in USD). Its tooltip lists each account's balance and today's spend; clicking it shows or hides the right sidebar. It turns amber or red when credits run low.
 - **Notifications** when credits run low or a daily or monthly budget is passed.
 
@@ -126,7 +126,3 @@ node scripts/check-panel.mjs # panel renders, click-through, HTML-injection and 
 ## Licence
 
 MIT
-
-## Credits
-
-The banner title uses [Outfit](https://github.com/Outfitio/Outfit-Fonts) (Copyright 2021 The Outfit Project Authors), embedded under the SIL Open Font License 1.1 and cut down to the letters it needs.

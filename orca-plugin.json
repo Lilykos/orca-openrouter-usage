@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "openrouter-usage",
   "name": "OpenRouter Usage",
-  "version": "1.6.0",
+  "version": "1.5.5",
   "description": "Track OpenRouter credits and runway in your Orca sidebar: spend and tokens by day, model and token mix, a 26-week activity heatmap, spend and limits per API key, spend by agent, budgets with closable warnings, CSV exports and today's spend in the status bar. Add an optional DeepSeek key to see its balance, today's spend and days left beside OpenRouter's; read-only, and your keys stay in Orca's encrypted secret store.",
   "author": {
     "name": "Lilykos",

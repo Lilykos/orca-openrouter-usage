@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.6
+
+- **The orca in Orca's sidebar tab.** The panel's icon in the right sidebar is now the logo (a leaping orca whose tail forks into three connectors with nodes) instead of the generic gauge. It is drawn in Orca's theme colour, so it suits light and dark.
+- Needs Orca 1.4.274 or later, the first version that accepts a custom panel icon. No new permissions.
+
 ## 1.5.5
 
 A simpler banner, and DeepSeek Stats.

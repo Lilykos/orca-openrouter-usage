@@ -8,7 +8,7 @@
 
 [![Release](https://img.shields.io/github/v/release/Lilykos/orca-openrouter-usage?color=7c6cf2)](https://github.com/Lilykos/orca-openrouter-usage/releases)
 [![Panel checks](https://github.com/Lilykos/orca-openrouter-usage/actions/workflows/test.yml/badge.svg)](https://github.com/Lilykos/orca-openrouter-usage/actions/workflows/test.yml)
-[![Orca](https://img.shields.io/badge/Orca-1.4.248%2B-7c6cf2)](https://orca.dev)
+[![Orca](https://img.shields.io/badge/Orca-1.4.274%2B-7c6cf2)](https://orca.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7c6cf2)](LICENSE)
 
 [Features](#what-it-shows) · [How it works](#how-it-works) · [Install](#install) · [Setup](#setup) · [Data and limits](#data-and-limits) · [Develop](#develop)
@@ -22,7 +22,7 @@
 - **Spend by agent:** label each key with the agent that uses it and see Claude Code, Codex and the rest side by side.
 - **At a glance:** today's spend in the status bar.
 
-Requires Orca 1.4.248 or later and an OpenRouter **management key** (OpenRouter Settings, Management Keys).
+Requires Orca 1.4.274 or later and an OpenRouter **management key** (OpenRouter Settings, Management Keys).
 
 ```
 orca plugin install Lilykos/orca-openrouter-usage

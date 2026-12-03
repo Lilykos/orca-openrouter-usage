@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="images/logo.svg" width="340" alt="OpenRouter Usage logo: an orca sending connectors out to models">
+<img src="images/logo.svg" width="160" alt="OpenRouter Usage logo: a leaping orca whose tail fans out into connectors to models">
 
 # OpenRouter Usage
 

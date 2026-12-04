@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **OpenRouter Usage has been replaced by [fishbone API Usage](https://github.com/Lilykos/fishbone-api-usage).** It tracks OpenRouter and DeepSeek side by side, and it is a separate plugin with its own keys, settings and history, so connect your accounts again there. This plugin will not get new versions.
+
 <div align="center">
 
 <img src="images/logo.svg" width="160" alt="OpenRouter Usage logo: a leaping orca whose tail fans out into connectors to models">

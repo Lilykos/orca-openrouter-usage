@@ -106,7 +106,9 @@ export function burnPerDay(snapshots: DeepSeekSnapshot[], currency: string, now:
   if (pts.length < 2) return null
   const span = pts[pts.length - 1].t - pts[0].t
   if (span < MIN_SPAN_MS) return null
-  return r4(drops(pts) / (span / DAY_MS))
+  // Unrounded on purpose: daysLeft and projectedMonth derive from this, and rounding a tiny
+  // burn to 0 would null them out. Display sites round for presentation.
+  return drops(pts) / (span / DAY_MS)
 }
 
 /**

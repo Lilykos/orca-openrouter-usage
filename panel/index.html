@@ -689,6 +689,11 @@ function warnings(rep) {
   return out.filter((w) => !dismissed.has(w.id));
 }
 
+// Merge one day's per-model spend into a target map.
+function addModels(target, byModel) {
+  for (const m in byModel) target[m] = (target[m] || 0) + byModel[m];
+}
+
 // Chart buckets: one per day, or one per week when All holds a long history.
 function buckets(rep) {
   const days = rep.daily;
@@ -700,7 +705,7 @@ function buckets(rep) {
     if (!b || b.from !== ws) { b = { from: ws, to: d.date, total: 0, byModel: {}, partial: false, week: true }; out.push(b); }
     b.to = d.date;
     b.total += d.total;
-    for (const m in d.byModel) b.byModel[m] = (b.byModel[m] || 0) + d.byModel[m];
+    addModels(b.byModel, d.byModel);
     if (d.partial) b.partial = true;
   }
   return out;
@@ -712,7 +717,7 @@ function aggregate(rep, r) {
   const out = { from: r.from, to: r.to, total: 0, byModel: {}, mix: { cachedPrompt: 0, uncachedPrompt: 0, completion: 0, reasoning: 0 }, partial: false, days: ds.length };
   for (const d of ds) {
     out.total += d.total;
-    for (const m in d.byModel) out.byModel[m] = (out.byModel[m] || 0) + d.byModel[m];
+    addModels(out.byModel, d.byModel);
     for (const k in out.mix) out.mix[k] += (d.mix && d.mix[k]) || 0;
     if (d.partial) out.partial = true;
   }
@@ -728,6 +733,52 @@ const scopeLabel = (rep) => {
   return rep.range === 'all' ? 'all time' : 'last ' + RANGE_DAYS[rep.range] + ' days';
 };
 const modelVal = (m) => (TOK() ? m.prompt + m.completion : m.cost);
+
+/* ---------- shared builders (markup) ---------- */
+
+// A segmented control: the Usage range/measure switches, the Keys range switch, and the top tablist.
+// `list` is [value, label] pairs; `badge(v)` may add markup to a tab. Labels are trusted literals.
+function segHtml(list, cur, act, { label, role = 'radio', cls = 'sm', badge } = {}) {
+  const tab = role === 'tab';
+  const buttons = list.map(([v, l]) => tab
+    ? `<button type="button" role="tab" id="tab-${v}" aria-selected="${cur === v}" tabindex="${cur === v ? 0 : -1}" data-act="${act}" data-val="${v}" data-fk="${act}:${v}">${l}${badge ? badge(v) : ''}</button>`
+    : `<button type="button" role="radio" aria-checked="${cur === v}" tabindex="${cur === v ? 0 : -1}" data-act="${act}" data-val="${v}" data-fk="${act}:${v}">${l}</button>`).join('');
+  return `<div class="seg${cls ? ' ' + cls : ''}" role="${tab ? 'tablist' : 'radiogroup'}" aria-label="${label}">${buttons}</div>`;
+}
+
+// One stat cell. Every slot is raw HTML: callers escape text, and may pass markup (badges, icons).
+// `sub` omitted (null/undefined) leaves out the .s line; `cls` styles the cell; `title` is escaped.
+function statCell(k, v, sub, cls, title) {
+  return `<div${cls ? ` class="${cls}"` : ''}><div class="k">${k}</div><div class="v"${title != null ? ` title="${esc(title)}"` : ''}>${v}</div>${sub != null ? `<div class="s">${sub}</div>` : ''}</div>`;
+}
+
+// A label/value grid of stat cells.
+function kvGrid(cells) {
+  return `<div class="kv">${cells.join('')}</div>`;
+}
+
+// One model row. `v` is its value and `total` the sum over rows; `openable` makes it a button that
+// opens `detail` (raw HTML) when selected. Inner slots are escaped here.
+function modelRowHtml(id, v, total, openable, detail) {
+  const [vd, nm] = splitName(id);
+  const inner = `<span class="n"><span class="vd">${esc(vd)}</span>${esc(nm)}</span><span class="val">${esc(fmtV(v))}</span><span class="pct">${pct(total ? v / total : 0)}</span><span class="bar" aria-hidden="true"><i style="width:${Math.max(1, total ? (v / total) * 100 : 0).toFixed(1)}%"></i></span>`;
+  if (!openable) return `<li><div class="mrow" title="${esc(id)}">${inner}</div></li>`;
+  const open = state.model === id;
+  return `<li><button type="button" class="mrow" aria-expanded="${open}" data-act="model" data-val="${esc(id)}" data-fk="model:${esc(id)}" title="${esc(id)}">${inner}</button>${open ? detail : ''}</li>`;
+}
+
+// A status line under a key form. `m` is { ok, text } or null; the text is escaped here.
+function msgHtml(m, id) {
+  return `<p id="${id}" class="msg${m ? (m.ok ? ' ok-t' : ' err-t') : ''}"${m && !m.ok ? ' role="alert"' : ' role="status"'}>${m ? esc(m.text) : ''}</p>`;
+}
+
+// A "are you sure?" row. `ask` is raw HTML; the buttons act on the given data-act values.
+function confirmHtml(ask, yesAct, noAct) {
+  return `<div class="confirm"><span>${ask}</span><button type="button" class="btn danger" data-act="${yesAct}" data-fk="${yesAct}">Disconnect</button><button type="button" class="btn ghost" data-act="${noAct}" data-fk="${noAct}">Cancel</button></div>`;
+}
+
+// The label of a connection-test button while the test runs.
+const testLabel = (busy) => (busy ? '<span class="spinner" aria-hidden="true"></span>Testing…' : 'Test connection');
 
 /* ---------- rendering: banner, warnings, top bar ---------- */
 
@@ -757,6 +808,7 @@ function bannerHtml(preview) {
   </section>`;
 }
 
+// w.html is raw HTML: warnings() escapes every dynamic part and adds safe <b> highlights.
 function warningsHtml() {
   const rep = state.report;
   if (!rep) return '';
@@ -769,7 +821,7 @@ function topHtml() {
   const st = state.status;
   const busy = !quietRun && (state.refreshing || !!(st && st.refreshing));
   const keysWarn = state.report && (state.report.keys || []).some((k) => !k.disabled && k.health && (k.health.limit || k.health.expiry === 'expiring'));
-  const tab = ([id, label]) => `<button type="button" role="tab" id="tab-${id}" aria-selected="${state.tab === id}" tabindex="${state.tab === id ? 0 : -1}" data-act="tab" data-val="${id}" data-fk="tab:${id}">${label}${id === 'keys' && keysWarn ? '<span class="dot-badge" title="A key needs attention"></span>' : ''}</button>`;
+  const tabs = segHtml(TABS.filter(([id]) => id !== 'settings'), state.tab, 'tab', { label: 'View', role: 'tab', cls: 'tabs', badge: (id) => (id === 'keys' && keysWarn ? '<span class="dot-badge" title="A key needs attention"></span>' : '') });
   const menu = state.menu ? `<div class="menu" role="menu">
       <button role="menuitem" type="button" data-act="add-credits" data-fk="menu-credits">Add OpenRouter credits<span class="k">${ICON.ext}</span></button>
       ${state.ds ? `<button role="menuitem" type="button" data-act="ds-topup" data-fk="menu-topup">Top up DeepSeek<span class="k">${ICON.ext}</span></button>` : ''}
@@ -779,7 +831,7 @@ function topHtml() {
       <button role="menuitem" type="button" data-act="export" data-val="keys" data-fk="export:keys">Export keys<span class="k">CSV</span></button>
     </div>` : '';
   return `<div class="p-top">
-    <div class="seg tabs" role="tablist" aria-label="View">${TABS.filter(([id]) => id !== 'settings').map(tab).join('')}</div>
+    ${tabs}
     <span class="spacer"></span>
     <button type="button" class="icon-btn${busy ? ' spin' : ''}" data-act="refresh" data-fk="refresh" aria-label="Refresh now" title="Refresh"${busy ? ' disabled' : ''}>${ICON.refresh}</button>
     <div class="menu-wrap"><button type="button" class="icon-btn" aria-label="More" aria-haspopup="menu" aria-expanded="${state.menu}" data-act="menu" data-fk="menu"${state.exporting ? ' disabled' : ''}>${state.exporting ? '<span class="spinner" aria-hidden="true"></span>' : ICON.more}</button>${menu}</div>
@@ -853,22 +905,12 @@ function modelsHtml(rep) {
     if (a.todayOnly) return head('') + `<div class="mbox"><p class="note-row">OpenRouter reports a UTC day's per-model split after the day ends. Today's ${esc(money(rep.tiles.today))} so far comes from your key totals.</p></div>`;
     const ranked = Object.entries(a.byModel).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]);
     const total = ranked.reduce((s, [, v]) => s + v, 0);
-    const rows = ranked.map(([id, v]) => {
-      const [vd, nm] = splitName(id);
-      return `<li><div class="mrow" title="${esc(id)}"><span class="n"><span class="vd">${esc(vd)}</span>${esc(nm)}</span><span class="val">${esc(fmtV(v))}</span><span class="pct">${pct(total ? v / total : 0)}</span><span class="bar" aria-hidden="true"><i style="width:${Math.max(1, total ? (v / total) * 100 : 0).toFixed(1)}%"></i></span></div></li>`;
-    }).join('');
+    const rows = ranked.map(([id, v]) => modelRowHtml(id, v, total, false)).join('');
     return head(`${ranked.length} used`) + `<div class="mbox"><ul class="mlist">${rows || '<li class="note-row">No usage on this day.</li>'}</ul></div>`;
   }
   const list = rep.models.slice().sort((x, y) => modelVal(y) - modelVal(x));
   const total = list.reduce((s, m) => s + modelVal(m), 0);
-  const rows = list.map((m) => {
-    const [vd, nm] = splitName(m.name);
-    const v = modelVal(m);
-    const open = state.model === m.name;
-    return `<li><button type="button" class="mrow" aria-expanded="${open}" data-act="model" data-val="${esc(m.name)}" data-fk="model:${esc(m.name)}" title="${esc(m.name)}">
-      <span class="n"><span class="vd">${esc(vd)}</span>${esc(nm)}</span><span class="val">${esc(fmtV(v))}</span><span class="pct">${pct(total ? v / total : 0)}</span>
-      <span class="bar" aria-hidden="true"><i style="width:${Math.max(1, total ? (v / total) * 100 : 0).toFixed(1)}%"></i></span></button>${open ? modelDetailHtml(rep, m) : ''}</li>`;
-  }).join('');
+  const rows = list.map((m) => modelRowHtml(m.name, modelVal(m), total, true, modelDetailHtml(rep, m))).join('');
   return head(`${list.length} used`) + `<div class="mbox" tabindex="-1"><ul class="mlist">${rows || '<li class="note-row">No models in this range.</li>'}</ul></div>`;
 }
 
@@ -884,7 +926,7 @@ function modelDetailHtml(rep, m) {
     ['Cache hit', m.prompt > 0 ? pct(m.cached / m.prompt) : '—'],
     ['Per 1M tokens', m.costPerMTok == null ? '—' : money(m.costPerMTok)]
   ];
-  return `<div class="mdetail"><div class="kv">${cells.map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join('')}</div>${tok === 0 ? '<p class="note-row" style="padding-bottom:0">No token counts: this model is billed another way, such as per minute of audio.</p>' : ''}</div>`;
+  return `<div class="mdetail">${kvGrid(cells.map(([k, v]) => statCell(k, esc(v))))}${tok === 0 ? '<p class="note-row" style="padding-bottom:0">No token counts: this model is billed another way, such as per minute of audio.</p>' : ''}</div>`;
 }
 
 // A section header that opens and closes its card. The title stays an h2; the button inside it carries the state.
@@ -906,13 +948,12 @@ function mixHtml(rep) {
   if (prompt + x.completion === 0) return head('') + (state.open.mix ? `<p class="note-row" id="b-mix">No tokens ${f ? 'on this day' : 'in this range'}.</p>` : '');
   if (!state.open.mix) return head(prompt > 0 ? pct(x.cachedPrompt / prompt) + ' cache hit' : '');
   const ratio = x.completion > 0 ? prompt / x.completion : null;
-  const cell = (k, v, s) => `<div><div class="k">${k}</div><div class="v">${esc(compact(v))}</div><div class="s">${esc(s)}</div></div>`;
   return head(compact(prompt + x.completion) + ' tokens') + `<div id="b-mix"><div class="quad-top">${prompt > 0 ? `<span><b>${pct(x.cachedPrompt / prompt)}</b> cache hit</span>` : ''}${ratio != null ? `<span>·</span><span><b>${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}:1</b> prompt to output</span>` : ''}</div>
     <div class="quad">
-      ${cell('Cached prompt', x.cachedPrompt, prompt ? pct(x.cachedPrompt / prompt) + ' of prompt' : '')}
-      ${cell('Uncached prompt', x.uncachedPrompt, prompt ? pct(x.uncachedPrompt / prompt) + ' of prompt' : '')}
-      ${cell('Completion', x.completion, x.reasoning > 0 ? 'includes reasoning' : 'output tokens')}
-      ${cell('Reasoning', x.reasoning, x.completion ? pct(x.reasoning / x.completion) + ' of completion' : '')}
+      ${statCell('Cached prompt', esc(compact(x.cachedPrompt)), esc(prompt ? pct(x.cachedPrompt / prompt) + ' of prompt' : ''))}
+      ${statCell('Uncached prompt', esc(compact(x.uncachedPrompt)), esc(prompt ? pct(x.uncachedPrompt / prompt) + ' of prompt' : ''))}
+      ${statCell('Completion', esc(compact(x.completion)), esc(x.reasoning > 0 ? 'includes reasoning' : 'output tokens'))}
+      ${statCell('Reasoning', esc(compact(x.reasoning)), esc(x.completion ? pct(x.reasoning / x.completion) + ' of completion' : ''))}
     </div></div>`;
 }
 
@@ -942,7 +983,8 @@ function dsBarsHtml(daily, currency) {
     <div class="ds-bars-x"><span>${esc(dShort(daily[0].date))}</span><span>Today</span></div>`;
 }
 
-// A short list of label and value rows under a small heading.
+// A short list of label and value rows under a small heading. Title, tag and each row label are
+// raw HTML; values are escaped here.
 function kvList(title, tag, rows) {
   const shown = rows.filter((r) => r[1] != null);
   if (!shown.length) return '';
@@ -970,14 +1012,13 @@ function deepSeekCardHtml() {
     const short = b.daysLeft != null && b.daysLeft <= 3;
     const days = b.daysLeft != null ? `${Math.round(b.daysLeft)} day${Math.round(b.daysLeft) === 1 ? '' : 's'}` : b.burnPerDay === 0 ? 'No spend' : 'Soon';
     const daysSub = b.daysLeft != null ? 'at the 7-day rate' : b.burnPerDay === 0 ? 'in the last 7 days' : 'after 12 h of readings';
-    const cell = (k, v, sub, extra) => `<div${extra ? ` class="${extra}"` : ''}><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
     const grid = `<div class="ds-stats">
-        ${cell('Balance', esc(cur(b.total, c)), ds.available === false ? '<span class="err-t">Used up</span>' : esc(c))}
-        ${cell('Spent today', esc(approx(b.spentToday, c)), 'UTC day')}
-        ${cell('Days left', (short ? ICON.warn : '') + days, daysSub, short ? 'warn' : '')}
-        ${cell('Last 7 days', esc(approx(st.spent7d, c)), 'estimate')}
-        ${cell('This month', esc(approx(st.spentMonth, c)), st.projectedMonth != null ? 'on pace for ≈' + esc(cur(st.projectedMonth, c)) : 'so far')}
-        ${cell('A day', esc(approx(b.burnPerDay, c)), 'last 7 days')}
+        ${statCell('Balance', esc(cur(b.total, c)), ds.available === false ? '<span class="err-t">Used up</span>' : esc(c))}
+        ${statCell('Spent today', esc(approx(b.spentToday, c)), 'UTC day')}
+        ${statCell('Days left', (short ? ICON.warn : '') + days, daysSub, short ? 'warn' : '')}
+        ${statCell('Last 7 days', esc(approx(st.spent7d, c)), 'estimate')}
+        ${statCell('This month', esc(approx(st.spentMonth, c)), st.projectedMonth != null ? 'on pace for ≈' + esc(cur(st.projectedMonth, c)) : 'so far')}
+        ${statCell('A day', esc(approx(b.burnPerDay, c)), 'last 7 days')}
       </div>`;
     const fromDs = kvList('From DeepSeek', '', [
       ['Status', ds.available === false ? 'Used up' : 'Available'],
@@ -1013,10 +1054,9 @@ function dsHintHtml() {
 }
 
 function usageHtml(rep) {
-  const seg = (list, cur, act, label) => `<div class="seg sm" role="radiogroup" aria-label="${label}">${list.map(([v, l]) => `<button type="button" role="radio" aria-checked="${cur === v}" tabindex="${cur === v ? 0 : -1}" data-act="${act}" data-val="${v}" data-fk="${act}:${v}">${l}</button>`).join('')}</div>`;
   return `${todayMonthHtml(rep)}${deepSeekCardHtml()}${dsHintHtml()}
     <section class="ucard" aria-labelledby="h-spend">
-      <div class="sec-h"><h2 id="h-spend">${TOK() ? 'Tokens' : 'Spend'}</h2><div class="ctl">${seg(RANGES, state.range, 'range', 'Range')}${seg(MEASURES, state.measure, 'measure', 'Measure')}</div></div>
+      <div class="sec-h"><h2 id="h-spend">${TOK() ? 'Tokens' : 'Spend'}</h2><div class="ctl">${segHtml(RANGES, state.range, 'range', { label: 'Range' })}${segHtml(MEASURES, state.measure, 'measure', { label: 'Measure' })}</div></div>
       <div id="u-readout">${readoutHtml(rep)}</div>
       <svg class="chart${state.model ? ' sel' : ''}" role="group" aria-label="${TOK() ? 'Daily tokens' : 'Daily spend'}. Arrow keys move, Enter selects a day."></svg>
     </section>
@@ -1152,11 +1192,22 @@ function updateFocus() {
   document.querySelectorAll('#app .chart .col').forEach((g) => g.classList.toggle('dim', fi >= 0 && +g.dataset.b !== fi));
 }
 
-function pinRange(r) {
-  const same = state.pin && r && state.pin.from === r.from && state.pin.to === r.to;
-  state.pin = same ? null : r;
+// The one way to pin a range: clear the hover, and while pinned clear any selected model.
+function setPin(r) {
+  state.pin = r || null;
   state.hover = null;
   if (state.pin) state.model = null;
+}
+
+// The one way to drop a pin (Unpin, Escape, a range change).
+function clearPin() {
+  state.pin = null;
+  state.hover = null;
+}
+
+function pinRange(r) {
+  const same = state.pin && r && state.pin.from === r.from && state.pin.to === r.to;
+  if (same) clearPin(); else setPin(r);
   render();
 }
 
@@ -1187,7 +1238,7 @@ function keysHtml(rep) {
   const inactive = all.filter(isInactive);
   const total = active.reduce((s, k) => s + (keySpend(k, r) || 0), 0);
   const scope = r === 'all' ? 'all time' : 'last ' + RANGE_DAYS[r] + ' days';
-  const seg = `<div class="seg sm" role="radiogroup" aria-label="Key spend range">${RANGES.map(([v, l]) => `<button type="button" role="radio" aria-checked="${r === v}" tabindex="${r === v ? 0 : -1}" data-act="krange" data-val="${v}" data-fk="krange:${v}">${l}</button>`).join('')}</div>`;
+  const seg = segHtml(RANGES, r, 'krange', { label: 'Key spend range' });
   const badges = (k) => {
     const h = k.health || {};
     const b = [];
@@ -1220,7 +1271,7 @@ function keysHtml(rep) {
     ];
     const agentRow = `<div class="kagent"><label class="k" for="ag-${esc(k.hash)}">Used by</label><input id="ag-${esc(k.hash)}" type="text" list="agent-list" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Claude Code, Codex, n8n…" value="${esc(k.agent || '')}" data-agent="${esc(k.hash)}" data-fk="agent:${esc(k.hash)}"></div>`;
     const meter = k.limit != null && k.limitReset ? `<p class="fine kd-reset">The limit resets ${RESET[k.limitReset]}, on UTC days.</p>` : '';
-    return `<div class="mdetail">${meter}${agentRow}<div class="kv">${cells.map(([a, v]) => `<div><div class="k">${a}</div><div class="v" title="${esc(v)}">${esc(v)}</div></div>`).join('')}</div></div>`;
+    return `<div class="mdetail">${meter}${agentRow}${kvGrid(cells.map(([a, v]) => statCell(a, esc(v), null, '', v)))}</div>`;
   };
   const hue = (hash) => (parseInt(String(hash || '').slice(0, 6), 16) || 0) % 360;
   const row = (k, quiet, faded) => {
@@ -1278,14 +1329,14 @@ function keyFormHtml(primaryLabel) {
     <label class="sr-only" for="mgmt">Management key</label>
     <input id="mgmt" type="password" placeholder="Paste a management key" autocomplete="off" autocapitalize="off" spellcheck="false" data-fk="mgmt">
     <div class="acts"><button type="button" class="btn primary" id="save-keys" data-act="save-keys" data-fk="save-keys">${primaryLabel || 'Verify &amp; save'}</button><button type="button" class="link" data-act="open-keys" data-fk="open-keys">Create a management key ${ICON.ext}</button></div>
-    <p id="key-msg" class="msg${m ? (m.ok ? ' ok-t' : ' err-t') : ''}"${m && !m.ok ? ' role="alert"' : ' role="status"'}>${m ? esc(m.text) : ''}</p>
+    ${msgHtml(m, 'key-msg')}
   </div>`;
 }
 
 // The add-a-key form, shared by Settings and the Usage hint (only one of them is on screen at a time).
 function dsFormHtml() {
   const m = state.dsMsg;
-  const msg = `<p id="ds-msg" class="msg${m ? (m.ok ? ' ok-t' : ' err-t') : ''}"${m && !m.ok ? ' role="alert"' : ' role="status"'}>${m ? esc(m.text) : ''}</p>`;
+  const msg = msgHtml(m, 'ds-msg');
   return `<div class="keyform">
       <label class="sr-only" for="ds-key">DeepSeek API key</label>
       <input id="ds-key" type="password" placeholder="Paste a DeepSeek API key" autocomplete="off" autocapitalize="off" spellcheck="false" data-fk="ds-key">
@@ -1294,6 +1345,7 @@ function dsFormHtml() {
 }
 
 // One row per provider: initial, name, a status badge, and what the plugin reads with the key.
+// name, badge and desc are raw HTML: callers escape any dynamic text.
 function provHtml(cls, provider, name, badge, desc) {
   return `<div class="conn prov"><span class="prov-av ${cls}" aria-hidden="true">${logo(provider)}</span><div class="who"><div class="pn"><b>${name}</b>${badge}</div><div class="pd">${desc}</div></div></div>`;
 }
@@ -1301,15 +1353,15 @@ function provHtml(cls, provider, name, badge, desc) {
 function deepSeekSettingsHtml() {
   const ds = state.ds;
   const m = state.dsMsg;
-  const msg = `<p id="ds-msg" class="msg${m ? (m.ok ? ' ok-t' : ' err-t') : ''}"${m && !m.ok ? ' role="alert"' : ' role="status"'}>${m ? esc(m.text) : ''}</p>`;
+  const msg = msgHtml(m, 'ds-msg');
   if (!ds) {
     return `<div class="ds-sec">${provHtml('ds off', 'deepseek', 'DeepSeek', '<span class="badge neutral">Not connected</span>', 'Optional. Adds its balance, today\'s spend and days left to Usage.')}
       ${state.dsAddOpen ? dsFormHtml() : `<div class="conn-acts"><button type="button" class="btn" data-act="ds-add" data-fk="ds-add">Add DeepSeek key</button></div>${m && m.ok ? msg : ''}`}</div>`;
   }
   const t = state.dsTest;
   const acts = state.dsConfirm
-    ? `<div class="confirm"><span>Disconnect DeepSeek and remove its stored key and history?</span><button type="button" class="btn danger" data-act="ds-remove-yes" data-fk="ds-remove-yes">Disconnect</button><button type="button" class="btn ghost" data-act="ds-remove-no" data-fk="ds-remove-no">Cancel</button></div>`
-    : `<button type="button" class="btn" data-act="ds-test" data-fk="ds-test">${state.dsBusy ? '<span class="spinner" aria-hidden="true"></span>Testing…' : 'Test connection'}</button><button type="button" class="btn" data-act="ds-add" data-fk="ds-add" aria-expanded="${state.dsAddOpen}">Replace key</button><button type="button" class="btn ghost danger" data-act="ds-remove" data-fk="ds-remove">Disconnect</button>`;
+    ? confirmHtml('Disconnect DeepSeek and remove its stored key and history?', 'ds-remove-yes', 'ds-remove-no')
+    : `<button type="button" class="btn" data-act="ds-test" data-fk="ds-test">${testLabel(state.dsBusy)}</button><button type="button" class="btn" data-act="ds-add" data-fk="ds-add" aria-expanded="${state.dsAddOpen}">Replace key</button><button type="button" class="btn ghost danger" data-act="ds-remove" data-fk="ds-remove">Disconnect</button>`;
   const badge = ds.authFailed ? '<span class="badge danger">Key rejected</span>' : '<span class="badge ok">Connected</span>';
   const desc = ds.authFailed ? `${esc(ds.label || 'DeepSeek key')} · DeepSeek rejected it. Replace the key.` : `${esc(ds.label || 'DeepSeek key')} · reads the balance only`;
   return `<div class="ds-sec">
@@ -1330,6 +1382,7 @@ function settingsHtml() {
   // The min/max attributes on the inputs only guide typing; the worker's clamp is authoritative.
   // If a report-embedded setting is added here, add it to the refetch list in saveSetting below
   // (includeByok | monthlyBudgetUsd | lowBalanceUsd) so the report reloads after it changes.
+  // Settings rows: the title and description are raw HTML; the control is markup from num/sw/row.
   const row = (t, d, ctl, dis) => `<div class="srow${dis ? ' dis' : ''}"><div><div class="t">${t}</div>${d ? `<div class="d">${d}</div>` : ''}</div>${ctl}</div>`;
   const num = (key, label, pre, suf, attrs) => `<label class="num">${pre || ''}<input type="number" inputmode="decimal" ${attrs} value="${esc(s[key])}" aria-label="${esc(label)}" data-set="${key}" data-fk="set:${key}">${suf || ''}</label>`;
   const sw = (key, label) => `<input type="checkbox" class="switch" role="switch" aria-label="${esc(label)}" data-set="${key}" data-fk="set:${key}"${s[key] ? ' checked' : ''}>`;
@@ -1337,8 +1390,8 @@ function settingsHtml() {
   const group = (id, title, about, body) => `<section class="sgroup" aria-labelledby="h-${id}"><div class="sg-h"><h2 id="h-${id}">${title}</h2>${about ? `<p>${about}</p>` : ''}</div><div class="sg-card">${body}</div></section>`;
   const r = state.connRes;
   const conn = state.confirmDisc
-    ? `<div class="confirm"><span>Disconnect OpenRouter and remove its stored key and history?</span><button type="button" class="btn danger" data-act="disconnect-yes" data-fk="disconnect-yes">Disconnect</button><button type="button" class="btn ghost" data-act="disconnect-no" data-fk="disconnect-no">Cancel</button></div>`
-    : `<button type="button" class="btn" data-act="conn-test" data-fk="conn-test">${state.connBusy ? '<span class="spinner" aria-hidden="true"></span>Testing…' : 'Test connection'}</button><button type="button" class="btn" data-act="replace" data-fk="replace" aria-expanded="${state.replaceOpen}">Replace key</button><button type="button" class="btn ghost danger" data-act="disconnect-ask" data-fk="disconnect-ask">Disconnect</button>`;
+    ? confirmHtml('Disconnect OpenRouter and remove its stored key and history?', 'disconnect-yes', 'disconnect-no')
+    : `<button type="button" class="btn" data-act="conn-test" data-fk="conn-test">${testLabel(state.connBusy)}</button><button type="button" class="btn" data-act="replace" data-fk="replace" aria-expanded="${state.replaceOpen}">Replace key</button><button type="button" class="btn ghost danger" data-act="disconnect-ask" data-fk="disconnect-ask">Disconnect</button>`;
   const recent = state.savedAt && Date.now() - state.savedAt < 1600;
   const account = group('conn', 'Accounts', "Keys are verified once, then kept in Orca's encrypted secrets. The plugin only reads: it never changes anything on an account.", `
     ${provHtml('', 'openrouter', 'OpenRouter', '<span class="badge ok">Connected</span>', `${esc(st.keyLabel || 'Management key')} · reads credits, activity and keys`)}
@@ -1493,8 +1546,8 @@ async function loadReport(quiet) {
     if (state.pendingPin) {
       const d = state.pendingPin;
       state.pendingPin = null;
-      state.pin = r.daily.some((x) => x.date === d) ? { from: d, to: d } : null;
-    } else if (state.pin && !r.daily.some((x) => x.date === state.pin.from)) state.pin = null;
+      if (r.daily.some((x) => x.date === d)) setPin({ from: d, to: d }); else clearPin();
+    } else if (state.pin && !r.daily.some((x) => x.date === state.pin.from)) clearPin();
     if (state.model && !r.models.some((m) => m.name === state.model)) state.model = null;
   }
   state.hover = null;
@@ -1531,6 +1584,25 @@ function maybeAutoRefresh() {
   doRefresh(true);
 }
 
+// One async operation behind the save and test buttons: guard re-entry, mark the button (or a
+// busy flag) while `fn` runs, turn a thrown error into { ok: false }, then hand the result to
+// onOk or onErr. `running()` reads the caller's busy flag; `setBusy(on)` sets it. A button is put
+// back to its idle label on failure.
+async function runOp({ btn, running, setBusy, fn, onOk, onErr }) {
+  if (btn ? btn.disabled : running && running()) return null;
+  if (btn) { btn.disabled = true; btn.textContent = 'Verifying…'; }
+  if (setBusy) setBusy(true);
+  let res;
+  try { res = await fn(); } catch (e) { res = { ok: false, error: errMsg(e) }; }
+  if (setBusy) setBusy(false);
+  if (res && res.ok) await onOk(res);
+  else {
+    if (btn) { btn.disabled = false; btn.textContent = 'Verify & save'; }
+    onErr(res);
+  }
+  return res;
+}
+
 function setKeyMsg(ok, text) {
   state.keyMsg = { ok, text };
   const el = $('#key-msg');
@@ -1542,23 +1614,20 @@ async function saveKeys() {
   if (!mEl || !btn || btn.disabled) return;
   const m = mEl.value.trim();
   if (!m) { setKeyMsg(false, 'Enter your management key first.'); mEl.focus(); return; }
-  btn.disabled = true;
-  btn.textContent = 'Verifying…';
   setKeyMsg(true, '');
   state.keyMsg = null;
-  let res;
-  try { res = await req('keys.save', { mgmtKey: m }); } catch (e) { res = { ok: false, error: errMsg(e) }; }
-  if (res && res.ok) {
-    mEl.value = '';
-    state.keyMsg = { ok: true, text: 'Connected to OpenRouter' };
-    state.replaceOpen = false;
-    state.report = null;
-    await refreshStatus();
-  } else {
-    btn.disabled = false;
-    btn.textContent = 'Verify & save';
-    setKeyMsg(false, (res && res.error) || 'Could not verify the key.');
-  }
+  await runOp({
+    btn,
+    fn: () => req('keys.save', { mgmtKey: m }),
+    onOk: async () => {
+      mEl.value = '';
+      state.keyMsg = { ok: true, text: 'Connected to OpenRouter' };
+      state.replaceOpen = false;
+      state.report = null;
+      await refreshStatus();
+    },
+    onErr: (res) => setKeyMsg(false, (res && res.error) || 'Could not verify the key.'),
+  });
 }
 
 async function saveDeepSeek() {
@@ -1567,35 +1636,31 @@ async function saveDeepSeek() {
   const key = el.value.trim();
   const say = (ok, text) => { state.dsMsg = { ok, text }; const m = $('#ds-msg'); if (m) { m.className = 'msg ' + (ok ? 'ok-t' : 'err-t'); m.textContent = text; } };
   if (!key) { say(false, 'Enter your DeepSeek API key first.'); el.focus(); return; }
-  btn.disabled = true;
-  btn.textContent = 'Verifying…';
-  let res;
-  try { res = await req('deepseek.save', { apiKey: key }); } catch (e) { res = { ok: false, error: errMsg(e) }; }
-  if (res && res.ok) {
-    el.value = '';
-    state.dsAddOpen = false;
-    state.dsInline = false;
-    state.open = { ...state.open, ds: true };
-    savePrefs();
-    state.dsMsg = { ok: true, text: 'Connected to DeepSeek' };
-    try { state.ds = await req('deepseek.get'); } catch (e) { /* the next refresh brings it */ }
-    render();
-  } else {
-    btn.disabled = false;
-    btn.textContent = 'Verify & save';
-    say(false, (res && res.error) || 'Could not verify the key.');
-  }
+  await runOp({
+    btn,
+    fn: () => req('deepseek.save', { apiKey: key }),
+    onOk: async () => {
+      el.value = '';
+      state.dsAddOpen = false;
+      state.dsInline = false;
+      state.open = { ...state.open, ds: true };
+      savePrefs();
+      state.dsMsg = { ok: true, text: 'Connected to DeepSeek' };
+      try { state.ds = await req('deepseek.get'); } catch (e) { /* the next refresh brings it */ }
+      render();
+    },
+    onErr: (res) => say(false, (res && res.error) || 'Could not verify the key.'),
+  });
 }
 
 async function testDeepSeek() {
-  if (state.dsBusy) return;
-  state.dsBusy = true;
-  state.dsTest = null;
-  render();
-  let res;
-  try { res = await req('deepseek.test'); } catch (e) { res = { ok: false, error: errMsg(e) }; }
-  state.dsBusy = false;
-  state.dsTest = res && res.ok ? { ok: true } : { ok: false, error: (res && res.error) || 'Connection test failed.' };
+  await runOp({
+    running: () => state.dsBusy,
+    setBusy: (on) => { state.dsBusy = on; if (on) { state.dsTest = null; render(); } },
+    fn: () => req('deepseek.test'),
+    onOk: () => { state.dsTest = { ok: true }; },
+    onErr: (res) => { state.dsTest = { ok: false, error: (res && res.error) || 'Connection test failed.' }; },
+  });
   try { state.ds = await req('deepseek.get'); } catch (e) { /* keep the last view */ }
   render();
 }
@@ -1607,14 +1672,13 @@ async function removeDeepSeek() {
 }
 
 async function testConnection() {
-  if (state.connBusy) return;
-  state.connBusy = true;
-  state.connRes = null;
-  render();
-  let res;
-  try { res = await req('connection.test'); } catch (e) { res = { ok: false, error: errMsg(e) }; }
-  state.connBusy = false;
-  state.connRes = res && res.ok ? { ok: true, label: res.label } : { ok: false, error: (res && res.error) || 'Connection test failed.' };
+  await runOp({
+    running: () => state.connBusy,
+    setBusy: (on) => { state.connBusy = on; if (on) { state.connRes = null; render(); } },
+    fn: () => req('connection.test'),
+    onOk: (res) => { state.connRes = { ok: true, label: res.label }; },
+    onErr: (res) => { state.connRes = { ok: false, error: (res && res.error) || 'Connection test failed.' }; },
+  });
   render();
 }
 
@@ -1740,7 +1804,7 @@ app.addEventListener('click', (e) => {
   switch (el.dataset.act) {
     case 'tab': if (state.tab !== v) selectTab(v); break;
     case 'range':
-      if (state.range !== v) { state.range = v; state.pin = null; state.hover = null; state.model = null; savePrefs(); loadReport(); }
+      if (state.range !== v) { state.range = v; clearPin(); state.model = null; savePrefs(); loadReport(); }
       break;
     case 'measure':
       if (state.measure !== v) { state.measure = v; savePrefs(); loadReport(); }
@@ -1749,7 +1813,7 @@ app.addEventListener('click', (e) => {
       if (state.keysRange !== v) { state.keysRange = v; savePrefs(); render(); }
       break;
     case 'model': state.model = state.model === v ? null : v; render(); break;
-    case 'unpin': state.pin = null; state.hover = null; render(); break;
+    case 'unpin': clearPin(); render(); break;
     case 'toggle': state.open = { ...state.open, [v]: !state.open[v] }; savePrefs(); render(); break;
     case 'ds-hint-open': state.dsInline = true; state.dsMsg = null; render(); focusFk('ds-key'); break;
     case 'ds-hint-close': state.dsInline = false; state.dsMsg = null; render(); break;
@@ -1831,7 +1895,7 @@ app.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     if (state.menu) { state.menu = false; render(); focusFk('menu'); return; }
-    if (state.pin) { state.pin = null; render(); return; }
+    if (state.pin) { clearPin(); render(); return; }
   }
   const cell = t.closest && t.closest('.heat .cell');
   if (cell) {
@@ -1855,7 +1919,7 @@ app.addEventListener('keydown', (e) => {
     if (e.key === 'Home') n = 0;
     if (e.key === 'End') n = bs.length - 1;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pinRange({ from: bs[i].from, to: bs[i].to }); focusFk('bar:' + i); return; }
-    if (n != null) { e.preventDefault(); state.pin = { from: bs[n].from, to: bs[n].to }; state.hover = null; state.model = null; render(); focusFk('bar:' + n); }
+    if (n != null) { e.preventDefault(); setPin({ from: bs[n].from, to: bs[n].to }); render(); focusFk('bar:' + n); }
     return;
   }
   const seg = t.closest && t.closest('.seg');

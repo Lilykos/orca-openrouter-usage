@@ -593,6 +593,124 @@ test('DeepSeek alerts respect the notifications switch', async () => {
   assert.equal(host.callsOf('notifications.show').length, 0)
 })
 
+// The background timer, captured rather than waited on for a whole refresh interval.
+function captureTimer(): { tick: () => void; restore: () => void } {
+  const original = globalThis.setInterval
+  const ticks: (() => void)[] = []
+  globalThis.setInterval = ((fn: () => void) => {
+    ticks.push(fn)
+    return { unref() {} }
+  }) as unknown as typeof setInterval
+  return {
+    tick: () => {
+      const fn = ticks[0]
+      assert.ok(fn, 'the worker installed a refresh timer')
+      fn()
+    },
+    restore: () => { globalThis.setInterval = original },
+  }
+}
+
+async function waitFor(cond: () => boolean, ms = 2000): Promise<void> {
+  const start = Date.now()
+  while (!cond()) {
+    if (Date.now() - start > ms) throw new Error('timed out waiting for the background refresh')
+    await new Promise((r) => setTimeout(r, 5))
+  }
+}
+
+const dsAlertTitles = (host: ReturnType<typeof mockHost>): string[] =>
+  host.callsOf('notifications.show').map((c) => String((c as { title: string }).title)).filter((t) => t.includes('DeepSeek'))
+
+test('a DeepSeek-only setup background-refreshes on the timer and fires its low-balance alert', async () => {
+  const timer = captureTimer()
+  try {
+    const host = mockHost({ settings: { lowBalanceUsd: 5 } })
+    const ds = { total: '12.50', calls: 0 }
+    await withFetch(withDeepSeek(ds), async () => {
+      const worker = await mountWorker(main, { host })
+      await worker.request('deepseek.save', { apiKey: DS })
+      assert.equal(host.data().secrets.mgmtKey, undefined) // the bug was: no management key, no timer refresh
+      const before = ds.calls ?? 0
+      ds.total = '3.00'
+      timer.tick()
+      await waitFor(() => (ds.calls ?? 0) > before)
+      await waitFor(() => dsAlertTitles(host).length === 1)
+      assert.deepEqual(dsAlertTitles(host), ['DeepSeek balance low'])
+      assert.equal(((await worker.request('deepseek.get')) as DeepSeekView).balances[0].total, 3)
+    })
+  } finally {
+    timer.restore()
+  }
+})
+
+test('with both keys the timer still reads DeepSeek exactly once per cycle', async () => {
+  const timer = captureTimer()
+  try {
+    const host = mockHost({ secrets: { mgmtKey: MGMT }, settings: { lowBalanceUsd: 0 } })
+    const ds = { total: '12.50', calls: 0 }
+    await withFetch(withDeepSeek(ds), async () => {
+      const worker = await mountWorker(main, { host })
+      await worker.request('refresh')
+      await worker.request('deepseek.save', { apiKey: DS })
+      const before = ds.calls ?? 0
+      ds.total = '11.00'
+      timer.tick()
+      await waitFor(() => (ds.calls ?? 0) > before)
+      await new Promise((r) => setTimeout(r, 50)) // any second, duplicate read would land here
+      assert.equal(ds.calls, before + 1)
+      assert.equal(((await worker.request('deepseek.get')) as DeepSeekView).balances[0].total, 11)
+    })
+  } finally {
+    timer.restore()
+  }
+})
+
+test('a failing status bar step does not skip the DeepSeek-only panel notification', async () => {
+  const timer = captureTimer()
+  try {
+    const host = mockHost({
+      settings: { lowBalanceUsd: 0 },
+      // The status bar call throws, as it does when Orca cannot update it.
+      results: { 'statusBar.update': () => { throw new Error('status bar down') } },
+    })
+    const ds = { total: '12.50', calls: 0 }
+    await withFetch(withDeepSeek(ds), async () => {
+      const worker = await mountWorker(main, { host })
+      await worker.request('deepseek.save', { apiKey: DS })
+      const beforeCalls = ds.calls ?? 0
+      const beforePosts = worker.posts.filter((p) => p.event === 'report.changed').length
+      ds.total = '11.00'
+      timer.tick()
+      await waitFor(() => (ds.calls ?? 0) > beforeCalls)
+      await waitFor(() => worker.posts.filter((p) => p.event === 'report.changed').length > beforePosts)
+      assert.ok(worker.logs.some((l) => l.includes('post-refresh step failed') && l.includes('status bar down')), worker.logs.join('\n'))
+      assert.equal(((await worker.request('deepseek.get')) as DeepSeekView).balances[0].total, 11)
+    })
+  } finally {
+    timer.restore()
+  }
+})
+
+test('a DeepSeek-only restart skips a fresh reading and re-reads a stale one', async () => {
+  const host = mockHost({ settings: { lowBalanceUsd: 0 } })
+  const ds = { total: '12.50', calls: 0 }
+  await withFetch(withDeepSeek(ds), async () => {
+    const first = await mountWorker(main, { host })
+    await first.request('deepseek.save', { apiKey: DS })
+    const afterSave = ds.calls ?? 0
+    assert.ok(afterSave > 0)
+    await mountWorker(main, { host }) // restarted straight away: the cache is under a minute old
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(ds.calls, afterSave)
+    const storage = host.data().storage as Record<string, { at: number }>
+    storage.dsCache.at = Date.now() - 120_000 // older than the 60 s guard
+    await mountWorker(main, { host })
+    await waitFor(() => (ds.calls ?? 0) > afterSave)
+    assert.equal(ds.calls, afterSave + 1)
+  })
+})
+
 // ---- labelling a key with the agent that uses it ----
 
 test('a key can be labelled with its agent, and the label shows in the report', async () => {

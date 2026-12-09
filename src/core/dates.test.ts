@@ -1,5 +1,11 @@
 import { test, assert } from 'orca/testing'
-import { DAY_MS, addDays, daysBetween, daysInMonth, monthStart, utcDay } from './dates'
+import { DAY_MS, addDays, daysBetween, daysInMonth, monthStart, startOfDay, utcDay } from './dates'
+
+test('startOfDay is midnight UTC of a date, as an instant', () => {
+  assert.equal(startOfDay('2026-11-10'), Date.parse('2026-11-10T00:00:00Z'))
+  assert.equal(startOfDay('2026-11-10') % DAY_MS, 0)
+  assert.equal(startOfDay('2026-03-01') - startOfDay('2026-02-28'), DAY_MS)
+})
 
 test('utcDay reads the UTC date of an instant, not the local one', () => {
   assert.equal(utcDay(Date.parse('2026-11-10T12:00:00Z')), '2026-11-10')

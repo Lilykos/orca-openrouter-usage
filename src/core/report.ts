@@ -44,7 +44,7 @@ const strOr = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v 
 const rangeDays = (range: Range): number | null => (range === '7d' ? 7 : range === '30d' ? 30 : null)
 
 /** One range's boundaries, worked out once so every section of the report agrees. */
-interface Window {
+export interface Window {
   today: string
   yesterday: string
   /** Earliest completed day stored, or null when there is no history. */
@@ -150,10 +150,48 @@ function keyHealth(k: KeyInfo, now: number): ReportKey['health'] {
   return { expiry, limit: k.limit === 0 || remaining <= 0 ? 'exhausted' : usedFraction >= 0.9 ? 'near' : null, usedFraction }
 }
 
+/** One pile of token counts; prompt and completion are the measure's tokens. */
+interface TokenTotals {
+  prompt: number
+  completion: number
+}
+
 /** The active measure for one row: cost in USD, or prompt + completion tokens. */
 function valueOf(row: DayRow, measure: Measure, includeByok: boolean): number {
-  return measure === 'cost' ? rowCost(row, includeByok) : row.prompt + row.completion
+  return measure === 'cost' ? rowCost(row, includeByok) : tokens(row)
 }
+
+const tokens = (t: TokenTotals): number => t.prompt + t.completion
+
+/** Running sums over a set of rows. `cost` follows the BYOK setting; `usage` never does. */
+export interface Totals extends TokenTotals {
+  cost: number
+  usage: number
+  requests: number
+  reasoning: number
+  cached: number
+}
+
+const zeroTotals = (): Totals => ({ cost: 0, usage: 0, requests: 0, prompt: 0, completion: 0, reasoning: 0, cached: 0 })
+
+/** Add one row to an accumulator. The only place rows are summed by hand. */
+function addRow(acc: Totals, row: DayRow, includeByok: boolean): void {
+  acc.cost += rowCost(row, includeByok)
+  acc.usage += row.usage
+  acc.requests += row.requests
+  acc.prompt += row.prompt
+  acc.completion += row.completion
+  acc.reasoning += row.reasoning
+  acc.cached += row.cached
+}
+
+/** The range's token mix: cached prompt, the rest of the prompt, completion, reasoning. */
+const mixOf = (t: Totals): TokenMix => ({
+  cachedPrompt: t.cached,
+  uncachedPrompt: Math.max(0, t.prompt - t.cached),
+  completion: t.completion,
+  reasoning: t.reasoning,
+})
 
 /** Completed UTC days only (never today), starting at `startDay` when it is known. */
 const completedDays = (rows: DayRow[], today: string, startDay: string | null): DayRow[] =>
@@ -166,189 +204,253 @@ export function filterRows(rows: DayRow[], range: Range, now: number): DayRow[] 
   return completedDays(rows, today, count === null ? null : addDays(today, -count))
 }
 
-function rank(rows: DayRow[], keyOf: (r: DayRow) => string, includeByok: boolean): Ranked[] {
-  const groups = new Map<string, Ranked>()
-  for (const r of rows) {
-    const name = keyOf(r)
-    let e = groups.get(name)
-    if (!e) {
-      e = { name, cost: 0, previousCost: null, requests: 0, prompt: 0, completion: 0, reasoning: 0, cached: 0, costPerMTok: null, series: [] }
-      groups.set(name, e)
-    }
-    e.cost += rowCost(r, includeByok)
-    e.requests += r.requests
-    e.prompt += r.prompt
-    e.completion += r.completion
-    e.reasoning += r.reasoning
-    e.cached += r.cached
-  }
-  const out = [...groups.values()]
-  for (const e of out) {
-    const mTokens = (e.prompt + e.completion) / 1e6
-    e.costPerMTok = mTokens > 0 ? e.cost / mTokens : null
-  }
-  return out.sort((a, b) => b.cost - a.cost || byName(a.name, b.name))
-}
-
 /** True when a key could have spend in the last ~30 days, so its /activity is worth fetching. */
 export function keyMayHaveRecentActivity(k: KeyInfo, now: number): boolean {
   return k.usage + (k.byokUsage ?? 0) > 0 && k.lastUsedAt !== null && Date.parse(k.lastUsedAt) >= now - 32 * DAY_MS
 }
 
-export function buildReport(input: ReportInput): Report {
-  const { rows, keys, keyRows, credits, snapshots, now, range, measure, includeByok, stale } = input
-  const win = prepareWindow(rows, range, now)
-  const inc = includeByok
-  const scoped = completedDays(rows, win.today, win.startDay)
+/** True when history reaches back over a whole equal period before the range. */
+function canCompare(win: Window): boolean {
+  return win.previousStart !== null && win.firstStored !== null && win.firstStored <= win.previousStart
+}
 
-  // Tiles: spend and token counts come from scoped rows; "today" comes from key totals only.
-  let spend = 0
-  let requests = 0
-  let prompt = 0
-  let completion = 0
-  let reasoning = 0
-  let cached = 0
-  for (const r of scoped) {
-    spend += rowCost(r, inc)
-    requests += r.requests
-    prompt += r.prompt
-    completion += r.completion
-    reasoning += r.reasoning
-    cached += r.cached
-  }
-  const tiles: Omit<Tiles, 'monthToDate' | 'monthProjected'> = {
-    spend,
-    today: todaySpend(keys, inc),
-    tokensIn: prompt,
-    tokensOut: completion,
-    reasoning,
-    requests,
-    avgCostPerRequest: requests > 0 ? spend / requests : null,
-    cacheHitRate: prompt > 0 ? cached / prompt : null,
-  }
+/** One day's bars: the measure's total and per-model values, plus its token mix. */
+interface DaySums {
+  total: number
+  byModel: Record<string, number>
+  mix: TokenMix
+}
 
-  // Daily bars: one per completed UTC day in the range, zero-filled.
-  const { days } = win
-  const emptyMix = (): TokenMix => ({ cachedPrompt: 0, uncachedPrompt: 0, completion: 0, reasoning: 0 })
-  const bars = new Map<string, DailyBar>()
-  for (const d of days) bars.set(d, { date: d, total: 0, byModel: {}, mix: emptyMix(), partial: false })
-  for (const r of scoped) {
-    const bar = bars.get(r.date)
-    if (!bar) continue
+/** One model's sums over the range, with its per-day measured values for the sparkline. */
+export interface ModelTotals {
+  totals: Totals
+  series: Map<string, number>
+}
+
+/** Everything the sections need, gathered in one walk over the rows. */
+export interface WindowAggregate {
+  /** Sums over the range's completed days. */
+  scoped: Totals
+  /** Bars for the range's completed days; idle days are filled in by `buildDaily`. */
+  days: Map<string, DaySums>
+  /** Cost and tokens per stored day over all history, for the heatmap. */
+  heat: Map<string, { cost: number; tokens: number }>
+  /** Per-model sums over the range. */
+  models: Map<string, ModelTotals>
+  /** Per-model cost in the equal period before the range. */
+  previousModels: Map<string, number>
+  previousCost: number
+  /** Credit usage (BYOK excluded) and cost over the burn window. */
+  burnUsage: number
+  burnCost: number
+  /** Spend over the current UTC month: started from today's key totals, then completed days. */
+  monthToDate: number
+}
+
+const emptyMix = (): TokenMix => ({ cachedPrompt: 0, uncachedPrompt: 0, completion: 0, reasoning: 0 })
+
+/**
+ * One pass over the rows, feeding every section that needs a slice of them: the range, its bars,
+ * the previous period, the burn window, the month and the heatmap. Idle days add nothing.
+ * `today` seeds the month total, which the original summed today-then-history order.
+ */
+function aggregate(rows: DayRow[], win: Window, measure: Measure, inc: boolean, today: number): WindowAggregate {
+  const compare = canCompare(win)
+  const { startDay, previousStart } = win
+  const agg: WindowAggregate = {
+    scoped: zeroTotals(),
+    days: new Map(),
+    heat: new Map(),
+    models: new Map(),
+    previousModels: new Map(),
+    previousCost: 0,
+    burnUsage: 0,
+    burnCost: 0,
+    monthToDate: today,
+  }
+  for (const r of rows) {
+    // /activity rows for today (or with no date) are not part of any completed-day section.
+    if (!r.date || r.date >= win.today) continue
+    const cost = rowCost(r, inc)
+
+    let heat = agg.heat.get(r.date)
+    if (!heat) agg.heat.set(r.date, (heat = { cost: 0, tokens: 0 }))
+    heat.cost += cost
+    heat.tokens += tokens(r)
+
+    if (r.date >= win.burnFrom) {
+      agg.burnUsage += r.usage
+      agg.burnCost += cost
+    }
+    if (r.date >= win.monthStart) agg.monthToDate += cost
+
+    if (compare && previousStart !== null && startDay !== null && r.date >= previousStart && r.date < startDay) {
+      agg.previousCost += cost
+      agg.previousModels.set(r.model, (agg.previousModels.get(r.model) ?? 0) + cost)
+    }
+
+    if (startDay === null || r.date < startDay) continue
+    addRow(agg.scoped, r, inc)
+
     const v = valueOf(r, measure, inc)
-    bar.total += v
-    bar.byModel[r.model] = (bar.byModel[r.model] ?? 0) + v
-    bar.mix.cachedPrompt += r.cached
-    bar.mix.uncachedPrompt += Math.max(0, r.prompt - r.cached)
-    bar.mix.completion += r.completion
-    bar.mix.reasoning += r.reasoning
-  }
-  const daily: DailyBar[] = days.map((d) => bars.get(d)!)
-  if (measure === 'cost') {
-    daily.push({ date: win.today, total: tiles.today, byModel: {}, mix: emptyMix(), partial: true })
-  }
+    let day = agg.days.get(r.date)
+    if (!day) agg.days.set(r.date, (day = { total: 0, byModel: {}, mix: emptyMix() }))
+    day.total += v
+    day.byModel[r.model] = (day.byModel[r.model] ?? 0) + v
+    day.mix.cachedPrompt += r.cached
+    day.mix.uncachedPrompt += Math.max(0, r.prompt - r.cached)
+    day.mix.completion += r.completion
+    day.mix.reasoning += r.reasoning
 
-  // Token mix for the range.
-  const mix = {
-    cachedPrompt: cached,
-    uncachedPrompt: Math.max(0, prompt - cached),
-    completion,
-    reasoning,
+    let model = agg.models.get(r.model)
+    if (!model) agg.models.set(r.model, (model = { totals: zeroTotals(), series: new Map() }))
+    addRow(model.totals, r, inc)
+    model.series.set(r.date, (model.series.get(r.date) ?? 0) + v)
   }
+  return agg
+}
 
-  // Heatmap: daily cost over all completed history, ignoring range.
-  const history = rows.filter((r) => !!r.date && r.date < win.today)
-  const heat = new Map<string, { cost: number; tokens: number }>()
-  for (const r of history) {
-    const h = heat.get(r.date) ?? { cost: 0, tokens: 0 }
-    h.cost += rowCost(r, inc)
-    h.tokens += r.prompt + r.completion
-    heat.set(r.date, h)
+/** Tiles: spend and token counts from the range, "today" from key totals only. */
+export function buildTiles(scoped: Totals, today: number): Omit<Tiles, 'monthToDate' | 'monthProjected'> {
+  return {
+    spend: scoped.cost,
+    today,
+    tokensIn: scoped.prompt,
+    tokensOut: scoped.completion,
+    reasoning: scoped.reasoning,
+    requests: scoped.requests,
+    avgCostPerRequest: scoped.requests > 0 ? scoped.cost / scoped.requests : null,
+    cacheHitRate: scoped.prompt > 0 ? scoped.cached / scoped.prompt : null,
   }
+}
+
+/** Daily bars: one per completed UTC day in the range, zero-filled, plus today's partial bar for cost. */
+export function buildDaily(win: Window, days: Map<string, DaySums>, measure: Measure, today: number): DailyBar[] {
+  const out = win.days.map((d): DailyBar => {
+    const day = days.get(d)
+    return { date: d, total: day?.total ?? 0, byModel: day?.byModel ?? {}, mix: day?.mix ?? emptyMix(), partial: false }
+  })
+  if (measure === 'cost') out.push({ date: win.today, total: today, byModel: {}, mix: emptyMix(), partial: true })
+  return out
+}
+
+/** Heatmap: daily cost over all completed history, ignoring the range. */
+export function buildHeatmap(win: Window, heat: Map<string, { cost: number; tokens: number }>): Report['heatmap'] {
   // /activity has no rows for idle days, but the calendar places cells by position: fill every day.
-  const heatmap: Report['heatmap'] = win.firstStored === null
-    ? []
-    : daySpan(win.firstStored, win.yesterday).map((d) => ({ date: d, cost: heat.get(d)?.cost ?? 0, tokens: heat.get(d)?.tokens ?? 0 }))
+  if (win.firstStored === null) return []
+  return daySpan(win.firstStored, win.yesterday).map((d) => ({ date: d, cost: heat.get(d)?.cost ?? 0, tokens: heat.get(d)?.tokens ?? 0 }))
+}
 
-  // Intraday: today's credit-balance snapshots.
-  const intraday = snapshots
+/** How this range's spend compares with the equal period before it. */
+export function buildComparison(win: Window, current: number, previous: number): Report['comparison'] {
+  if (!canCompare(win)) return null
+  return {
+    days: win.count!,
+    current,
+    previous,
+    changePercent: previous > 0 ? (current - previous) / previous * 100 : current > 0 ? null : 0,
+  }
+}
+
+/** Balance and runway; the recent daily spend is also the month projection's rate. */
+export function buildBalance(
+  credits: ReportInput['credits'],
+  agg: WindowAggregate,
+  hasRows: boolean,
+): { balance: Balance; recentSpendPerDay: number | null } {
+  const burnPerDay = hasRows ? agg.burnUsage / BURN_DAYS : null
+  const recentSpendPerDay = hasRows ? agg.burnCost / BURN_DAYS : null
+  const remaining = credits.totalCredits - credits.totalUsage
+  return {
+    balance: { remaining, burnPerDay, daysLeft: burnPerDay !== null && burnPerDay > 0 ? remaining / burnPerDay : null },
+    recentSpendPerDay,
+  }
+}
+
+/** Ranked models by the active measure, with their previous-period cost and daily series. */
+export function rankModels(
+  models: Map<string, ModelTotals>,
+  previousModels: Map<string, number>,
+  days: string[],
+  measure: Measure,
+  compare: boolean,
+): Ranked[] {
+  const measured = (e: Ranked): number => (measure === 'cost' ? e.cost : tokens(e))
+  const out = [...models.entries()].map(([name, m]): Ranked => {
+    const mTokens = tokens(m.totals) / 1e6
+    return {
+      name,
+      cost: m.totals.cost,
+      previousCost: compare ? previousModels.get(name) ?? 0 : null,
+      requests: m.totals.requests,
+      prompt: m.totals.prompt,
+      completion: m.totals.completion,
+      reasoning: m.totals.reasoning,
+      cached: m.totals.cached,
+      costPerMTok: mTokens > 0 ? m.totals.cost / mTokens : null,
+      series: days.map((d) => m.series.get(d) ?? 0),
+    }
+  })
+  return out.sort((a, b) => measured(b) - measured(a) || byName(a.name, b.name))
+}
+
+/** This month so far (UTC calendar month) and where it lands at the recent daily rate. */
+export function buildMonth(win: Window, monthToDate: number, recentSpendPerDay: number | null): Pick<Tiles, 'monthToDate' | 'monthProjected'> {
+  const dayOfMonth = daysBetween(win.monthStart, win.today) + 1
+  const daysThisMonth = daysInMonth(win.today)
+  return {
+    monthToDate,
+    monthProjected: recentSpendPerDay === null ? null : monthToDate + recentSpendPerDay * (daysThisMonth - dayOfMonth),
+  }
+}
+
+/** Today's credit-balance snapshots, oldest first. */
+function buildIntraday(snapshots: ReportInput['snapshots'], win: Window): Report['intraday'] {
+  return snapshots
     .filter((s) => utcDay(s.t) === win.today)
     .sort((a, b) => a.t - b.t)
     .map((s) => ({ t: s.t, remaining: s.totalCredits - s.totalUsage }))
+}
 
-  const historyDays = win.firstStored === null ? 0 : daysBetween(win.firstStored, win.yesterday) + 1
-
-  const canCompare = win.previousStart !== null && win.firstStored !== null && win.firstStored <= win.previousStart
-  const previousRows = canCompare ? history.filter((r) => r.date >= win.previousStart! && r.date < win.startDay!) : []
-  const previous = previousRows.reduce((sum, r) => sum + rowCost(r, inc), 0)
-  const comparison = canCompare ? {
-    days: win.count!, current: spend, previous,
-    changePercent: previous > 0 ? (spend - previous) / previous * 100 : spend > 0 ? null : 0,
-  } : null
-  const previousModels = new Map(rank(previousRows, (r) => r.model, inc).map((m) => [m.name, m.cost]))
-
-  // Balance: burn is the mean daily spend over the last 7 completed days, ignoring the range.
-  const remaining = credits.totalCredits - credits.totalUsage
-  let burnPerDay: number | null = null
-  let recentSpendPerDay: number | null = null
-  if (rows.length > 0) {
-    let sum = 0
-    let spend = 0
-    for (const r of history) if (r.date >= win.burnFrom) {
-      sum += r.usage
-      spend += rowCost(r, inc)
+/** One row per key, with its spend for every range and its health. */
+export function buildKeys(keys: KeyInfo[], keyRows: Record<string, DayRow[]>, range: Range, inc: boolean, now: number): ReportKey[] {
+  return keys.map((k): ReportKey => {
+    const spendIn = (rg: Range): number | null => {
+      if (rg === 'all') return k.usage + (inc ? k.byokUsage ?? 0 : 0)
+      if (keyRows[k.hash]) return filterRows(keyRows[k.hash], rg, now).reduce((s, r) => s + rowCost(r, inc), 0)
+      return keyMayHaveRecentActivity(k, now) ? null : 0
     }
-    burnPerDay = sum / BURN_DAYS
-    recentSpendPerDay = spend / BURN_DAYS
-  }
-  const balance: Balance = {
-    remaining,
-    burnPerDay,
-    daysLeft: burnPerDay !== null && burnPerDay > 0 ? remaining / burnPerDay : null,
-  }
+    const spendByRange = { '7d': spendIn('7d'), '30d': spendIn('30d'), all: spendIn('all') }
+    return { ...k, agent: null, spend: spendByRange[range], spendByRange, health: keyHealth(k, now) }
+  })
+}
 
-  // Per-model daily series (completed days only) for the drawer sparkline.
-  const perModelDay = new Map<string, Map<string, number>>()
-  for (const r of scoped) {
-    let m = perModelDay.get(r.model)
-    if (!m) perModelDay.set(r.model, (m = new Map()))
-    m.set(r.date, (m.get(r.date) ?? 0) + valueOf(r, measure, inc))
-  }
-  const measured = (e: Ranked): number => (measure === 'cost' ? e.cost : e.prompt + e.completion)
-  const models = rank(scoped, (r) => r.model, inc)
-    .map((e) => ({ ...e, previousCost: canCompare ? previousModels.get(e.name) ?? 0 : null, series: days.map((d) => perModelDay.get(e.name)?.get(d) ?? 0) }))
-    .sort((a, b) => measured(b) - measured(a) || byName(a.name, b.name))
+/** Days of completed history we hold, from the first stored day to yesterday. */
+const historyDays = (win: Window): number => (win.firstStored === null ? 0 : daysBetween(win.firstStored, win.yesterday) + 1)
 
-  // This month so far (UTC calendar month) and where it lands at the recent daily rate.
-  let monthToDate = tiles.today
-  for (const r of history) if (r.date >= win.monthStart) monthToDate += rowCost(r, inc)
-  const dayOfMonth = daysBetween(win.monthStart, win.today) + 1
-  const daysThisMonth = daysInMonth(win.today)
-  const monthProjected = recentSpendPerDay === null ? null : monthToDate + recentSpendPerDay * (daysThisMonth - dayOfMonth)
+export function buildReport(input: ReportInput): Report {
+  const { rows, keys, keyRows, credits, snapshots, now, range, measure, includeByok, stale } = input
+  const win = prepareWindow(rows, range, now)
+  const today = todaySpend(keys, includeByok)
+  const agg = aggregate(rows, win, measure, includeByok, today)
+  const tiles = buildTiles(agg.scoped, today)
+  const { balance, recentSpendPerDay } = buildBalance(credits, agg, rows.length > 0)
 
   return {
     generatedAt: now,
     range,
     measure,
     balance,
-    tiles: { ...tiles, monthToDate, monthProjected },
+    tiles: { ...tiles, ...buildMonth(win, agg.monthToDate, recentSpendPerDay) },
     monthlyBudgetUsd: input.monthlyBudgetUsd ?? 0,
-    comparison,
-    daily,
-    models,
-    keys: keys.map((k): ReportKey => {
-      const spendIn = (rg: Range): number | null => {
-        if (rg === 'all') return k.usage + (inc ? k.byokUsage ?? 0 : 0)
-        if (keyRows[k.hash]) return filterRows(keyRows[k.hash], rg, now).reduce((s, r) => s + rowCost(r, inc), 0)
-        return keyMayHaveRecentActivity(k, now) ? null : 0
-      }
-      const spendByRange = { '7d': spendIn('7d'), '30d': spendIn('30d'), all: spendIn('all') }
-      return { ...k, agent: null, spend: spendByRange[range], spendByRange, health: keyHealth(k, now) }
-    }),
-    mix,
-    heatmap,
-    intraday,
-    historyDays,
+    comparison: buildComparison(win, agg.scoped.cost, agg.previousCost),
+    daily: buildDaily(win, agg.days, measure, tiles.today),
+    models: rankModels(agg.models, agg.previousModels, win.days, measure, canCompare(win)),
+    keys: buildKeys(keys, keyRows, range, includeByok, now),
+    mix: mixOf(agg.scoped),
+    heatmap: buildHeatmap(win, agg.heat),
+    intraday: buildIntraday(snapshots, win),
+    historyDays: historyDays(win),
     stale: stale ? { ...stale } : null,
   }
 }

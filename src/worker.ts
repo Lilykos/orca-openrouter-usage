@@ -3,13 +3,13 @@
 import type { JsonValue } from 'orca'
 import type { OrcaWorkerApi } from 'orca/worker'
 import type { DayRow, DeepSeekView, KeyInfo, Measure, Range, Report, Result, Settings, Status, Tiles } from './protocol'
-import { OpenRouterError, createClient, getActivity, getCredits, getKeyActivity, getKeyMeta, listKeys } from './core/openrouter'
+import { createClient, getActivity, getCredits, getKeyActivity, getKeyMeta, listKeys } from './core/openrouter'
 import { buildMonthTiles, buildReport, keyMayHaveRecentActivity, normalizeActivity, normalizeKeys, todaySpend } from './core/report'
 import { addSnapshot, mergeDays, pruneRows, type Snapshot } from './core/history'
 import { startOfDay, utcDay } from './core/dates'
-import { addSnapshots, addToDays, balanceHistory, burnPerDay, daysFromSnapshots, dsStats, spentSince, describeDeepSeekError, getBalance, maskKey, DeepSeekError, type DeepSeekAccount, type DeepSeekSnapshot, type DsDays } from './core/deepseek'
+import { addSnapshots, addToDays, balanceHistory, burnPerDay, daysFromSnapshots, dsStats, spentSince, getBalance, maskKey, type DeepSeekAccount, type DeepSeekSnapshot, type DsDays } from './core/deepseek'
 import { reportCsv } from './core/csv'
-import { errText } from './core/errors'
+import { describeProviderError, errText, errorCode, isAuthError } from './core/errors'
 import { AlertService, type AlertState } from './services/alerts'
 import { CycleView } from './services/cycle'
 import { RefreshCoordinator } from './services/refresh'
@@ -89,28 +89,9 @@ const CACHE_KEYS = keysIn('cache')
 const ACCOUNT_KEYS = keysIn('account')
 const DS_STORE = keysIn('deepseek')
 
-// Plain-English reasons for the failures a person can actually act on.
-function describeError(e: unknown): string {
-  if (!(e instanceof OpenRouterError)) return 'Something went wrong talking to OpenRouter.'
-  switch (e.code) {
-    case 'unauthorized':
-      return 'OpenRouter rejected this key. It may be mistyped or revoked.'
-    case 'forbidden':
-      return "This key isn't allowed to read account data. Use a management key."
-    case 'rate_limited':
-      return 'OpenRouter is rate limiting requests. Try again in a minute.'
-    case 'server':
-      return 'OpenRouter had a problem on its side. Try again shortly.'
-    case 'network':
-      return "Can't reach OpenRouter. Check your internet connection."
-    default:
-      return 'OpenRouter sent an unexpected response.'
-  }
-}
-
-const isAuthProblem = (e: unknown): boolean => e instanceof OpenRouterError && (e.code === 'unauthorized' || e.code === 'forbidden')
-
-const errCode = (e: unknown, cls: typeof OpenRouterError | typeof DeepSeekError): string => (e instanceof cls ? e.code : 'error')
+// How OpenRouter's failures read to a person: it splits 403 out of 401, so `forbidden` is on.
+const openRouterError = (e: unknown): string => describeProviderError(e, 'OpenRouter', { forbidden: true })
+const openRouterAuthFailed = (e: unknown): boolean => isAuthError(e, { forbidden: true })
 
 export default function activate(orca: OrcaWorkerApi): void {
   // Background work nobody awaits: a rejection here would crash the worker, so log it instead.
@@ -253,7 +234,7 @@ export default function activate(orca: OrcaWorkerApi): void {
             rows[k.hash] = pruneRows(mergeDays(rows[k.hash] ?? [], normalizeActivity(await getKeyActivity(client, k.hash))), now)
             fetched[k.hash] = { usage: k.usage + (k.byokUsage ?? 0), day }
           } catch (e) {
-            orca.log(`key activity failed: ${errCode(e, OpenRouterError)}`)
+            orca.log(`key activity failed: ${errorCode(e)}`)
           }
         }),
       )
@@ -323,10 +304,10 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
       outcome = { ok: true as const }
     } catch (e) {
-      const error = describeError(e)
-      orca.log(`refresh failed: ${errCode(e, OpenRouterError)}`)
+      const error = openRouterError(e)
+      orca.log(`refresh failed: ${errorCode(e)}`)
       if (superseded()) return changedMsg
-      await store.set('meta', { ...meta, lastError: error, errorSince: meta.errorSince ?? Date.now(), authFailed: isAuthProblem(e) })
+      await store.set('meta', { ...meta, lastError: error, errorSince: meta.errorSince ?? Date.now(), authFailed: openRouterAuthFailed(e) })
       outcome = { ok: false as const, error }
     }
     // Side effects can fail (notifications, status bar) without making the refresh itself a failure.
@@ -376,6 +357,15 @@ export default function activate(orca: OrcaWorkerApi): void {
     return (await store.raw('dsDays')) ?? daysFromSnapshots(snaps)
   }
 
+  // The one persist path for a verified balance: the cached reading, the readings it adds (dropping
+  // old ones) and the daily records folded from them. A save seeds all three from scratch after a wipe.
+  async function persistDsAccount(account: DeepSeekAccount, now: number, days: DsDays, prev: DeepSeekSnapshot[] = []): Promise<void> {
+    await store.set('dsCache', { ...account, at: now })
+    await store.set('dsSnapshots', addSnapshots(prev, account, now))
+    await store.set('dsDays', days)
+    await store.set('dsMeta', EMPTY_DS_META)
+  }
+
   // Serialize account operations so overlapping refreshes cannot double-count a balance change,
   // and a refresh cannot restore data after a key has been removed or replaced.
   const withDeepSeekLock = serialise()
@@ -390,13 +380,10 @@ export default function activate(orca: OrcaWorkerApi): void {
         const before = await store.get('dsSnapshots')
         let days = await dsDaysOrRebuild(before)
         for (const b of account.balances) days = addToDays(days, [...before].reverse().find((s) => s.currency === b.currency), { t: now, currency: b.currency, total: b.total })
-        await store.set('dsCache', { ...account, at: now })
-        await store.set('dsSnapshots', addSnapshots(before, account, now))
-        await store.set('dsDays', days)
-        await store.set('dsMeta', EMPTY_DS_META)
+        await persistDsAccount(account, now, days, before)
       } catch (e) {
-        orca.log(`deepseek refresh failed: ${errCode(e, DeepSeekError)}`)
-        await store.set('dsMeta', { error: describeDeepSeekError(e), authFailed: e instanceof DeepSeekError && e.code === 'unauthorized' })
+        orca.log(`deepseek refresh failed: ${errorCode(e)}`)
+        await store.set('dsMeta', { error: describeProviderError(e, 'DeepSeek'), authFailed: isAuthError(e) })
       }
     })
   }
@@ -434,7 +421,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     try {
       account = await getBalance(key)
     } catch (e) {
-      return { ok: false as const, error: describeDeepSeekError(e) }
+      return { ok: false as const, error: describeProviderError(e, 'DeepSeek') }
     }
     const previous = await orca.secrets.get(DS_KEY)
     // Reconnecting the same key must retain the balance history and estimates.
@@ -446,10 +433,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     const now = Date.now()
     const label = maskKey(key)
     await store.set('dsLabel', label)
-    await store.set('dsCache', { ...account, at: now })
-    await store.set('dsSnapshots', addSnapshots([], account, now))
-    await store.set('dsDays', daysFromSnapshots(account.balances.map((b) => ({ t: now, currency: b.currency, total: b.total }))))
-    await store.set('dsMeta', EMPTY_DS_META)
+    const readings = account.balances.map((b) => ({ t: now, currency: b.currency, total: b.total }))
+    await persistDsAccount(account, now, daysFromSnapshots(readings))
     notifyReportChanged()
     detach(statusBar.update())
     return { ok: true as const, label }
@@ -484,7 +469,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       await getCredits(client)
       return { ok: true, label: meta.label }
     } catch (e) {
-      return { ok: false, error: describeError(e) }
+      return { ok: false, error: openRouterError(e) }
     }
   }
 

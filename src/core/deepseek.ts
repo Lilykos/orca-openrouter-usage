@@ -4,19 +4,16 @@
 
 import type { DeepSeekBalance, DeepSeekStats } from '../protocol'
 import { DAY_MS, daysBetween, daysInMonth, monthStart, utcDay } from './dates'
+import { ApiError } from './errors'
+import { NO_RETRY, createJsonClient } from './http'
 
 export const DEEPSEEK_BASE_URL = 'https://api.deepseek.com'
 
 export type DeepSeekErrorCode = 'unauthorized' | 'rate_limited' | 'server' | 'network' | 'bad_response'
 
-export class DeepSeekError extends Error {
-  status: number
-  code: DeepSeekErrorCode
+export class DeepSeekError extends ApiError<DeepSeekErrorCode> {
   constructor(code: DeepSeekErrorCode, status: number, message: string) {
-    super(message)
-    this.name = 'DeepSeekError'
-    this.code = code
-    this.status = status
+    super('DeepSeekError', code, status, message)
   }
 }
 
@@ -33,7 +30,6 @@ export interface DeepSeekSnapshot {
   total: number
 }
 
-const TIMEOUT_MS = 15_000
 const BURN_WINDOW_DAYS = 7
 /** Snapshots older than this are dropped. */
 const KEEP_DAYS = 14
@@ -65,43 +61,21 @@ export function parseBalance(body: unknown): DeepSeekAccount {
 }
 
 export async function getBalance(key: string, doFetch: typeof fetch = (i, init) => fetch(i, init)): Promise<DeepSeekAccount> {
-  let res: Response
-  try {
-    res = await doFetch(DEEPSEEK_BASE_URL + '/user/balance', {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-  } catch {
-    throw new DeepSeekError('network', 0, 'Network error contacting DeepSeek')
-  }
-  if (res.status === 401 || res.status === 403) throw new DeepSeekError('unauthorized', res.status, 'DeepSeek rejected the key')
-  if (res.status === 429) throw new DeepSeekError('rate_limited', res.status, 'DeepSeek is rate limiting requests')
-  if (res.status >= 500) throw new DeepSeekError('server', res.status, 'DeepSeek had a server error')
-  if (!res.ok) throw new DeepSeekError('bad_response', res.status, `DeepSeek responded ${res.status}`)
-  let body: unknown
-  try {
-    body = await res.json()
-  } catch {
-    throw new DeepSeekError('bad_response', res.status, 'DeepSeek returned an unreadable body')
-  }
+  const body = await createJsonClient({
+    key,
+    baseUrl: DEEPSEEK_BASE_URL,
+    fetch: doFetch,
+    retry: NO_RETRY,
+    networkError: () => new DeepSeekError('network', 0, 'Network error contacting DeepSeek'),
+    statusError: (status) => {
+      if (status === 401 || status === 403) return new DeepSeekError('unauthorized', status, 'DeepSeek rejected the key')
+      if (status === 429) return new DeepSeekError('rate_limited', status, 'DeepSeek is rate limiting requests')
+      if (status >= 500) return new DeepSeekError('server', status, 'DeepSeek had a server error')
+      return new DeepSeekError('bad_response', status, `DeepSeek responded ${status}`)
+    },
+    unreadable: (_path, status) => new DeepSeekError('bad_response', status, 'DeepSeek returned an unreadable body'),
+  }).get<unknown>('/user/balance')
   return parseBalance(body)
-}
-
-export function describeDeepSeekError(e: unknown): string {
-  if (!(e instanceof DeepSeekError)) return 'Something went wrong talking to DeepSeek.'
-  switch (e.code) {
-    case 'unauthorized':
-      return 'DeepSeek rejected this key. It may be mistyped or revoked.'
-    case 'rate_limited':
-      return 'DeepSeek is rate limiting requests. Try again in a minute.'
-    case 'server':
-      return 'DeepSeek had a problem on its side. Try again shortly.'
-    case 'network':
-      return "Can't reach DeepSeek. Check your internet connection."
-    default:
-      return 'DeepSeek sent an unexpected response.'
-  }
 }
 
 /** Adds this reading (one snapshot per currency) and drops readings older than two weeks. */
@@ -110,20 +84,29 @@ export function addSnapshots(prev: DeepSeekSnapshot[], account: DeepSeekAccount,
   return [...kept, ...account.balances.map((b) => ({ t: now, currency: b.currency, total: b.total }))]
 }
 
+/** One currency's readings, oldest first. Every estimate below starts by narrowing to one currency. */
+const byCurrency = (snapshots: DeepSeekSnapshot[], currency: string): DeepSeekSnapshot[] =>
+  snapshots.filter((s) => s.currency === currency).sort((a, b) => a.t - b.t)
+
+/** The total of the drops between consecutive readings; rises are top-ups and are ignored. */
+const drops = (pts: DeepSeekSnapshot[]): number => {
+  let spent = 0
+  for (let i = 1; i < pts.length; i++) spent += Math.max(0, pts[i - 1].total - pts[i].total)
+  return spent
+}
+
+const r4 = (n: number): number => Math.round(n * 10_000) / 10_000
+
 /**
  * Mean spend per day for one currency over the last 7 days of snapshots: the drops between readings,
  * divided by the time they cover. Rises are top-ups and are ignored. Null with under 12 hours of history.
  */
 export function burnPerDay(snapshots: DeepSeekSnapshot[], currency: string, now: number): number | null {
-  const pts = snapshots
-    .filter((s) => s.currency === currency && s.t >= now - BURN_WINDOW_DAYS * DAY_MS && s.t <= now)
-    .sort((a, b) => a.t - b.t)
+  const pts = byCurrency(snapshots, currency).filter((s) => s.t >= now - BURN_WINDOW_DAYS * DAY_MS && s.t <= now)
   if (pts.length < 2) return null
   const span = pts[pts.length - 1].t - pts[0].t
   if (span < MIN_SPAN_MS) return null
-  let spent = 0
-  for (let i = 1; i < pts.length; i++) spent += Math.max(0, pts[i - 1].total - pts[i].total)
-  return spent / (span / DAY_MS)
+  return r4(drops(pts) / (span / DAY_MS))
 }
 
 /**
@@ -131,19 +114,16 @@ export function burnPerDay(snapshots: DeepSeekSnapshot[], currency: string, now:
  * reading before `since` is the starting point; with no reading before it, spend starts at the first one after.
  */
 export function spentSince(snapshots: DeepSeekSnapshot[], currency: string, since: number): number | null {
-  const pts = snapshots.filter((s) => s.currency === currency).sort((a, b) => a.t - b.t)
+  const pts = byCurrency(snapshots, currency)
   const before = pts.filter((s) => s.t < since).slice(-1)
   const after = pts.filter((s) => s.t >= since)
-  const run = [...before, ...after]
   if (!after.length) return null
-  let spent = 0
-  for (let i = 1; i < run.length; i++) spent += Math.max(0, run[i - 1].total - run[i].total)
-  return spent
+  return r4(drops([...before, ...after]))
 }
 
 /** One currency's readings, oldest first, thinned to at most `max` points (always keeping the first and last). */
 export function balanceHistory(snapshots: DeepSeekSnapshot[], currency: string, max = 48): { t: number; total: number }[] {
-  const pts = snapshots.filter((s) => s.currency === currency).sort((a, b) => a.t - b.t).map((s) => ({ t: s.t, total: s.total }))
+  const pts = byCurrency(snapshots, currency).map((s) => ({ t: s.t, total: s.total }))
   if (pts.length <= max) return pts
   const out: { t: number; total: number }[] = []
   for (let i = 0; i < max; i++) out.push(pts[Math.round((i * (pts.length - 1)) / (max - 1))])
@@ -156,7 +136,6 @@ export interface DsDay { spent: number; toppedUp: number }
 export type DsDays = Record<string, Record<string, DsDay>>
 
 const KEEP_DAY_RECORDS = 120
-const r4 = (n: number): number => Math.round(n * 10_000) / 10_000
 
 /**
  * Folds one new reading into the daily records: a drop since the previous reading of that currency counts

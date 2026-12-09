@@ -90,6 +90,14 @@ const views = [
   ['settings', 'dark,tab=settings', ['Account', 'Appearance', 'Colour', 'Vivid', 'Alerts and budgets', 'Low balance', 'Status bar', "Show today's spend", 'Data', 'Refresh every', 'Count BYOK usage', 'Days follow UTC']],
   ['vivid gold banner', 'dark,banner=gold,vivid', ['Credits left']],
   ['quiet graphite banner, low credits', 'light,low,banner=graphite', ['Credits left', 'days left']],
+  ['quiet teal banner', 'dark,banner=teal', ['Credits left']],
+  ['vivid teal banner', 'dark,banner=teal,vivid', ['Credits left']],
+  ['quiet teal banner, light', 'light,banner=teal', ['Credits left']],
+  ['vivid teal banner, light', 'light,banner=teal,vivid', ['Credits left']],
+  ['quiet rose banner', 'dark,banner=rose', ['Credits left']],
+  ['vivid rose banner', 'dark,banner=rose,vivid', ['Credits left']],
+  ['quiet rose banner, light', 'light,banner=rose', ['Credits left']],
+  ['vivid rose banner, light', 'light,banner=rose,vivid', ['Credits left']],
   ['setup (not connected)', 'dark,setup', ['management key']],
   ['empty range', 'dark,empty', ['No models in this range']],
   ['stale data', 'dark,stale', ['cached data']],
@@ -342,6 +350,27 @@ try {
     check('clicking elsewhere closes the menu', !$('.menu'));
     document.documentElement.style.setProperty('--orca-font-sans', 'monospace');
     check('the panel follows Orca font preferences', getComputedStyle(document.body).fontFamily.includes('monospace'));
+  `))
+  report(drive('dark', `
+    const quiet = { purple: '124,108,242', gold: '201,133,0', teal: '20,184,166', rose: '236,72,153', graphite: '148,163,184' };
+    const bold = { purple: '167,139,250', gold: '251,191,36', teal: '45,212,191', rose: '244,114,182', graphite: '148,163,184' };
+    const el = () => $('.banner');
+    for (const theme of ['dark', 'light']) {
+      document.documentElement.classList.toggle('light', theme === 'light');
+      const seen = new Set();
+      for (const c of Object.keys(quiet)) {
+        for (const vivid of [false, true]) {
+          el().className = 'banner c-' + c + (vivid ? ' vivid' : '');
+          const bg = getComputedStyle(el()).backgroundImage.replace(/\\s+/g, '');
+          check('the ' + c + ' banner paints its ' + (vivid ? 'vivid' : 'quiet') + ' gradient in ' + theme, /gradient/.test(bg) && bg.includes(vivid ? bold[c] : quiet[c]));
+          if (!vivid) seen.add(bg);
+        }
+      }
+      check('every colour paints a different quiet banner in ' + theme, seen.size === 5);
+    }
+    document.documentElement.classList.remove('light');
+    el().className = 'banner c-teal vivid';
+    check('a vivid banner turns its text and orca white', getComputedStyle(el()).color === 'rgb(255, 255, 255)' && getComputedStyle(el().querySelector('.bn-orca')).color === 'rgb(255, 255, 255)');
   `))
   report(drive('dark,tab=settings', `
     check('both provider rows use their service icons', document.querySelectorAll('.conn.prov .prov-av svg').length === 2);

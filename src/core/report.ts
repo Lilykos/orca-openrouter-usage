@@ -367,6 +367,22 @@ export function buildBalance(
   }
 }
 
+/**
+ * The two UTC-month tiles the monthly-budget alert reads: month so far and where it lands at the
+ * recent daily rate. Built from the rows and key totals alone, without the rest of a report.
+ */
+export function buildMonthTiles(input: {
+  rows: DayRow[]
+  keys: KeyInfo[]
+  now: number
+  includeByok: boolean
+}): Pick<Tiles, 'monthToDate' | 'monthProjected'> {
+  const win = prepareWindow(input.rows, 'all', input.now)
+  const agg = aggregate(input.rows, win, 'cost', input.includeByok, todaySpend(input.keys, input.includeByok))
+  const recentSpendPerDay = input.rows.length > 0 ? agg.burnCost / BURN_DAYS : null
+  return buildMonth(win, agg.monthToDate, recentSpendPerDay)
+}
+
 /** Ranked models by the active measure, with their previous-period cost and daily series. */
 export function rankModels(
   models: Map<string, ModelTotals>,

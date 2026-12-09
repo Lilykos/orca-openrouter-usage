@@ -346,6 +346,13 @@ try {
   report(drive('dark,tab=settings', `
     check('both provider rows use their service icons', document.querySelectorAll('.conn.prov .prov-av svg').length === 2);
     check('settings is selected on the banner', $('.banner [aria-label="Settings"]').getAttribute('aria-pressed') === 'true');
+    let connTests = 0;
+    const origRequest = window.orca.plugin.request.bind(window.orca.plugin);
+    window.orca.plugin.request = (name, input) => { if (name === 'connection.test') connTests++; return origRequest(name, input); };
+    $('[data-act="conn-test"]').click();
+    $('[data-act="conn-test"]').click();
+    await wait(900);
+    check('double-clicking Test connection sends one request', connTests === 1);
     await click('[data-act="tab"][data-val="usage"]');
     check('without a DeepSeek key there is no DeepSeek card', !$('#h-ds') && !/DeepSeek/.test($('.warns') ? $('.warns').innerText : ''));
     await click('[data-act="tab"][data-val="settings"]');

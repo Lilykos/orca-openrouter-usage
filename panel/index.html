@@ -1577,14 +1577,15 @@ function maybeAutoRefresh() {
 
 // One async operation behind the save and test buttons: guard re-entry, mark the button (or a
 // busy flag) while `fn` runs, turn a thrown error into { ok: false }, then hand the result to
-// onOk or onErr. A button is put back to its idle label on failure.
-async function runOp({ btn, busy, fn, onOk, onErr }) {
-  if (btn ? btn.disabled : busy && busy()) return null;
+// onOk or onErr. `running()` reads the caller's busy flag; `setBusy(on)` sets it. A button is put
+// back to its idle label on failure.
+async function runOp({ btn, running, setBusy, fn, onOk, onErr }) {
+  if (btn ? btn.disabled : running && running()) return null;
   if (btn) { btn.disabled = true; btn.textContent = 'Verifying…'; }
-  if (busy) busy(true);
+  if (setBusy) setBusy(true);
   let res;
   try { res = await fn(); } catch (e) { res = { ok: false, error: errMsg(e) }; }
-  if (busy) busy(false);
+  if (setBusy) setBusy(false);
   if (res && res.ok) await onOk(res);
   else {
     if (btn) { btn.disabled = false; btn.textContent = 'Verify & save'; }
@@ -1645,7 +1646,8 @@ async function saveDeepSeek() {
 
 async function testDeepSeek() {
   await runOp({
-    busy: (on) => { state.dsBusy = on; if (on) { state.dsTest = null; render(); } },
+    running: () => state.dsBusy,
+    setBusy: (on) => { state.dsBusy = on; if (on) { state.dsTest = null; render(); } },
     fn: () => req('deepseek.test'),
     onOk: () => { state.dsTest = { ok: true }; },
     onErr: (res) => { state.dsTest = { ok: false, error: (res && res.error) || 'Connection test failed.' }; },
@@ -1662,7 +1664,8 @@ async function removeDeepSeek() {
 
 async function testConnection() {
   await runOp({
-    busy: (on) => { state.connBusy = on; if (on) { state.connRes = null; render(); } },
+    running: () => state.connBusy,
+    setBusy: (on) => { state.connBusy = on; if (on) { state.connRes = null; render(); } },
     fn: () => req('connection.test'),
     onOk: (res) => { state.connRes = { ok: true, label: res.label }; },
     onErr: (res) => { state.connRes = { ok: false, error: (res && res.error) || 'Connection test failed.' }; },

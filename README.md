@@ -80,7 +80,7 @@ orca plugin install Lilykos/orca-openrouter-usage
 
 Orca shows what the plugin is allowed to do and asks you to approve it.
 
-Existing marketplace installs update through Orca's marketplace after its catalog indexes the new release. Versions 1.3.0 and 1.4.0 add no capabilities, but Orca may ask you to review what is new: the banner colour and Vivid settings (1.3.0) and the status bar's click action (1.4.0). Your key and settings stay with the existing install.
+Existing marketplace installs update through Orca's marketplace after its catalog indexes the new release. The plugin has requested the same four permissions — storage, secrets, settings and notifications — since 1.0.0, so no release adds capabilities. Orca may still ask you to review what is new when the plugin's settings change, such as the banner colour and Vivid switch (1.3.0), the status bar's click action and the optional DeepSeek key (1.4.0), and provider icons with a banner control in Settings (1.6.0). This holds for every release through 1.6.0, and your key and settings stay with the existing install.
 
 ## Setup
 
@@ -119,11 +119,24 @@ All numbers come from OpenRouter's `/credits`, `/activity` and `/keys` endpoints
 
 ## Develop
 
+Prerequisites: the **Orca CLI** for the dev server, unit tests, typecheck and manifest validation, and **Chrome** for the panel checks. The unit tests import `orca/testing`, which only the Orca CLI provides. The plugin has no runtime dependencies, and it adds no network endpoints or capabilities beyond the ones listed under [Data and limits](#data-and-limits).
+
 ```
+# write the typings this repo's tsconfig extends (once, and again after an Orca upgrade;
+# `orca plugin dev load` also refreshes them)
+orca plugin types .                   # .orca/types/ (gitignored)
+
+# dev server with checks and screenshots (Orca CLI)
 orca plugin dev watch . --check --shot .orca/shots --json
-orca plugin test .          # unit tests (needs the Orca CLI)
-node scripts/check-panel.mjs # panel renders, click-through, HTML-injection and image checks (needs Chrome)
-./scripts/media/render.sh    # regenerates images/ from scripts/media/*.html
+
+# the full verification set
+orca plugin test .                    # unit tests (Orca CLI)
+npx -y -p typescript@5.6 tsc -p . --noEmit  # typecheck
+orca plugin validate .                # manifest and package validation (Orca CLI)
+node scripts/check-panel.mjs          # panel renders, click-through, HTML-injection and image checks (Chrome)
+
+# listing images
+./scripts/media/render.sh             # regenerates images/ from scripts/media/*.html
 ```
 
 ## Licence

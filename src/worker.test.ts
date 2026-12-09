@@ -108,7 +108,6 @@ test('saves the key, remembers its masked label, and serves a report without tot
   assert.ok(report.balance.remaining > 25 && report.balance.remaining < 26)
   assert.ok(!('totalCredits' in report.balance) && !('totalUsage' in report.balance))
   assert.ok(report.daily.length > 0)
-  assert.ok(report.models[0].series.length > 0)
   assert.ok(lastBar(host).text?.endsWith(' today'))
   // The key lives only in secrets, and the total never reaches the status bar.
   assert.ok(!JSON.stringify(host.data().storage).includes(MGMT))

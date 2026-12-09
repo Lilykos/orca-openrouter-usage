@@ -1,6 +1,6 @@
 import { test, assert } from 'orca/testing'
 import type { DayRow } from '../protocol'
-import { mergeDays, addSnapshot, pruneRows, type Snapshot } from './history'
+import { mergeDays, pruneRows } from './history'
 
 const row = (over: Partial<DayRow> & Pick<DayRow, 'date'>): DayRow => ({
   model: 'm/a',
@@ -14,9 +14,6 @@ const row = (over: Partial<DayRow> & Pick<DayRow, 'date'>): DayRow => ({
   cached: 0,
   ...over
 })
-
-const DAY = 24 * 60 * 60 * 1000
-const MIN = 60 * 1000
 
 test('mergeDays replaces whole dates from fresh and keeps other stored dates', () => {
   const stored = [
@@ -83,66 +80,6 @@ test('mergeDays does not mutate its inputs', () => {
   mergeDays(stored, fresh)
   assert.deepEqual(stored, storedCopy)
   assert.deepEqual(fresh, freshCopy)
-})
-
-const snap = (t: number, totalUsage = 1, totalCredits = 10): Snapshot => ({ t, totalUsage, totalCredits })
-
-test('addSnapshot appends to an empty list', () => {
-  assert.deepEqual(addSnapshot([], snap(1000)), [snap(1000)])
-})
-
-test('addSnapshot skips a snapshot closer than minGapMs (default 2 minutes) to the last one', () => {
-  const list = [snap(0)]
-  assert.deepEqual(addSnapshot(list, snap(2 * MIN - 1, 5)), list)
-  assert.equal(addSnapshot(list, snap(2 * MIN)).length, 2)
-});
-
-test('addSnapshot honours a custom minGapMs', () => {
-  const list = [snap(0)]
-  assert.equal(addSnapshot(list, snap(500), { minGapMs: 1000 }).length, 1)
-  assert.equal(addSnapshot(list, snap(1000), { minGapMs: 1000 }).length, 2)
-})
-
-test('addSnapshot drops entries older than maxAgeMs (default 35 days)', () => {
-  const now = 100 * DAY
-  const list = [snap(now - 36 * DAY), snap(now - 35 * DAY), snap(now - 10 * DAY)]
-  const out = addSnapshot(list, snap(now))
-  assert.deepEqual(
-    out.map((s) => s.t),
-    [now - 35 * DAY, now - 10 * DAY, now]
-  )
-})
-
-test('addSnapshot honours a custom maxAgeMs', () => {
-  const out = addSnapshot([snap(0), snap(5 * MIN)], snap(10 * MIN), { maxAgeMs: 6 * MIN })
-  assert.deepEqual(
-    out.map((s) => s.t),
-    [5 * MIN, 10 * MIN]
-  )
-})
-
-test('addSnapshot keeps only the newest maxCount (default 3000)', () => {
-  let list: Snapshot[] = []
-  for (let i = 0; i < 3005; i++) list = addSnapshot(list, snap(i * 3 * MIN))
-  assert.equal(list.length, 3000)
-  assert.equal(list[0].t, 5 * 3 * MIN)
-  assert.equal(list[list.length - 1].t, 3004 * 3 * MIN)
-})
-
-test('addSnapshot honours a custom maxCount', () => {
-  const out = addSnapshot([snap(0), snap(3 * MIN), snap(6 * MIN)], snap(9 * MIN), { maxCount: 2 })
-  assert.deepEqual(
-    out.map((s) => s.t),
-    [6 * MIN, 9 * MIN]
-  )
-})
-
-test('addSnapshot never mutates its input list', () => {
-  const list = [snap(0), snap(3 * MIN)]
-  const copy = JSON.parse(JSON.stringify(list))
-  addSnapshot(list, snap(10 * MIN), { maxCount: 1 })
-  addSnapshot(list, snap(1 * MIN))
-  assert.deepEqual(list, copy)
 })
 
 test('pruneRows drops rows older than the cutoff and keeps the rest', () => {

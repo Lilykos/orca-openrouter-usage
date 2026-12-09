@@ -2,7 +2,6 @@ import { test, assert } from 'orca/testing'
 // @ts-ignore node typings are not shipped with Orca's test kit
 import { readFileSync } from 'node:fs'
 import type { DayRow } from '../protocol'
-import type { Snapshot } from './history'
 import {
   buildReport,
   filterRows,
@@ -21,7 +20,6 @@ const rawActivity: any[] = load('activity.json').data
 const rows = normalizeActivity(rawActivity)
 const keys = normalizeKeys(load('keys.json').data)
 const credits = { totalCredits: load('credits.json').data.total_credits, totalUsage: load('credits.json').data.total_usage }
-const snapshots: Snapshot[] = []
 
 const row = (over: Partial<DayRow> = {}): DayRow => ({
   date: '2026-11-05',
@@ -42,7 +40,6 @@ const baseInput = (over: Partial<Parameters<typeof buildReport>[0]> = {}) => ({
   keys,
   keyRows: {} as Record<string, DayRow[]>,
   credits,
-  snapshots,
   now: NOW,
   range: 'all' as const,
   measure: 'cost' as const,
@@ -216,7 +213,7 @@ test('ranked lists sort by cost desc and costPerMTok is null without tokens', ()
 })
 
 test('empty rows: report does not throw and nullable fields are null', () => {
-  const report = buildReport(baseInput({ rows: [], snapshots: [] }))
+  const report = buildReport(baseInput({ rows: [] }))
   assert.equal(report.tiles.cacheHitRate, null)
   assert.equal(report.tiles.avgCostPerRequest, null)
   assert.equal(report.balance.burnPerDay, null)

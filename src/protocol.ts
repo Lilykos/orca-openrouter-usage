@@ -121,8 +121,6 @@ export interface Ranked {
   cached: number
   /** cost per 1M (prompt + completion) tokens, or null. */
   costPerMTok: number | null
-  /** Value in the active measure for each non-partial day in `Report.daily`, in order (for sparklines). */
-  series: number[]
 }
 
 export interface Report {
@@ -144,8 +142,6 @@ export interface Report {
   mix: TokenMix
   /** Daily cost and tokens (prompt + completion) for the heatmap (all stored history, ignores range). */
   heatmap: { date: string; cost: number; tokens: number }[]
-  /** Today's credit-balance snapshots for the intraday line: t = ms epoch, remaining = USD. */
-  intraday: { t: number; remaining: number }[]
   /** Days of history we hold (from first stored day to yesterday). */
   historyDays: number
   /** Set when the last refresh failed; the report is then served from cache. */

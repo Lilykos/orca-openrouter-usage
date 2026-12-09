@@ -5,7 +5,7 @@ import { reportCsv } from './csv'
 const report = () => buildReport({
   rows: [{ date: '2026-11-09', model: '=HYPERLINK("hostile")', endpoint: 'e', usage: 2, byokUsage: 3, requests: 4, prompt: 100, completion: 20, cached: 10, reasoning: 2 }],
   keys: normalizeKeys([{ hash: 'never-export-this-hash', name: '\t@hostile,"key"\nnext line', usage: 5, usage_daily: 1, last_used_at: '2026-11-09T12:00:00Z' }]),
-  keyRows: {}, credits: { totalCredits: 20, totalUsage: 5 }, snapshots: [], now: Date.parse('2026-11-10T12:00:00Z'),
+  keyRows: {}, credits: { totalCredits: 20, totalUsage: 5 }, now: Date.parse('2026-11-10T12:00:00Z'),
   range: '7d', measure: 'cost', includeByok: true, stale: null,
 })
 

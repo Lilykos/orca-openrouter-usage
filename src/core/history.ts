@@ -1,11 +1,7 @@
-// Pure helpers for the stored day history and the intraday balance snapshots. Inputs are never mutated.
+// Pure helpers for the stored day history. Inputs are never mutated.
 
 import type { DayRow } from '../protocol'
 import { DAY_MS, utcDay } from './dates'
-
-export type Snapshot = { t: number; totalUsage: number; totalCredits: number }
-
-const MINUTE_MS = 60 * 1000
 
 function compareRows(a: DayRow, b: DayRow): number {
   return (
@@ -23,27 +19,6 @@ export function mergeDays(stored: DayRow[], fresh: DayRow[]): DayRow[] {
   const freshDates = new Set(fresh.map((r) => r.date))
   const kept = stored.filter((r) => !freshDates.has(r.date))
   return [...kept, ...fresh].sort(compareRows)
-}
-
-/**
- * Appends a snapshot unless the newest one is less than `minGapMs` older, then drops entries
- * older than `maxAgeMs` (relative to the new snapshot) and keeps only the newest `maxCount`.
- */
-export function addSnapshot(
-  list: Snapshot[],
-  snap: Snapshot,
-  opts: { minGapMs?: number; maxAgeMs?: number; maxCount?: number } = {}
-): Snapshot[] {
-  const minGapMs = opts.minGapMs ?? 2 * MINUTE_MS
-  const maxAgeMs = opts.maxAgeMs ?? 35 * DAY_MS
-  const maxCount = opts.maxCount ?? 3000
-
-  const last = list.length > 0 ? list[list.length - 1] : undefined
-  if (last && snap.t - last.t < minGapMs) return list.slice()
-
-  const cutoff = snap.t - maxAgeMs
-  const next = [...list, snap].filter((s) => s.t >= cutoff)
-  return next.length > maxCount ? next.slice(next.length - maxCount) : next
 }
 
 /** Drops rows older than `maxDays` UTC days before `now`, so stored history cannot grow forever. */

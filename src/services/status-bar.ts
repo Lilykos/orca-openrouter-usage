@@ -1,7 +1,7 @@
 // The worker's one status-bar item: what is left, what was spent today and how close the runway is.
 // Reads the account figures and the DeepSeek view, and posts a single host call.
 import type { DeepSeekView, KeyInfo, Settings } from '../protocol'
-import { usd } from '../core/format'
+import { currency, usd } from '../core/format'
 import { todaySpend } from '../core/report'
 
 export type StatusBarUpdate = { text?: string; tone?: 'neutral' | 'warning' | 'danger'; tooltip?: string; visible?: boolean }
@@ -60,7 +60,7 @@ export class StatusBarPresenter {
     if (ds) {
       if (ds.authFailed) lines.push('DeepSeek: key rejected')
       for (const b of ds.balances) {
-        const money = b.currency === 'USD' ? usd : (n: number) => `${n.toFixed(2)} ${b.currency}`
+        const money = (n: number) => currency(n, b.currency)
         const parts = [`${money(b.total)} left`]
         if (b.spentToday != null) parts.push(`about ${money(b.spentToday)} today`)
         lines.push(`DeepSeek: ${parts.join(' · ')}`)

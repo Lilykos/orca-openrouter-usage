@@ -2,6 +2,7 @@ import { test, assert } from 'orca/testing'
 // @ts-ignore node typings are not shipped with Orca's test kit
 import { readFileSync } from 'node:fs'
 import type { DayRow } from '../protocol'
+import type { Snapshot } from './history'
 import {
   buildReport,
   filterRows,
@@ -20,7 +21,7 @@ const rawActivity: any[] = load('activity.json').data
 const rows = normalizeActivity(rawActivity)
 const keys = normalizeKeys(load('keys.json').data)
 const credits = { totalCredits: load('credits.json').data.total_credits, totalUsage: load('credits.json').data.total_usage }
-const snapshots: { t: number; totalUsage: number; totalCredits: number }[] = []
+const snapshots: Snapshot[] = []
 
 const row = (over: Partial<DayRow> = {}): DayRow => ({
   date: '2026-11-05',
@@ -48,6 +49,16 @@ const baseInput = (over: Partial<Parameters<typeof buildReport>[0]> = {}) => ({
   includeByok: false,
   stale: null,
   ...over,
+})
+
+test('report carries its BYOK basis and the range start', () => {
+  const week = buildReport(baseInput({ range: '7d', includeByok: true }))
+  assert.equal(week.includeByok, true)
+  assert.equal(week.rangeStart, '2026-11-03')
+  const all = buildReport(baseInput({ range: 'all' }))
+  assert.equal(all.includeByok, false)
+  assert.equal(all.rangeStart, '2026-10-17')
+  assert.equal(buildReport(baseInput({ rows: [] })).rangeStart, null)
 })
 
 test('normalizeActivity maps API fields to DayRow', () => {

@@ -10,7 +10,7 @@ const report = () => buildReport({
 })
 
 test('daily CSV contains UTC bounds, selected BYOK basis and approximate today', () => {
-  const out = reportCsv(report(), 'daily', true)
+  const out = reportCsv(report(), 'daily')
   assert.equal(out.suggestedName, 'openrouter-daily-7d-2026-11-10.csv')
   assert.equal(out.mimeType, 'text/csv;charset=utf-8')
   assert.ok(out.data.includes('"2026-11-09","5","false"'))
@@ -21,9 +21,9 @@ test('daily CSV contains UTC bounds, selected BYOK basis and approximate today',
 
 test('CSV escapes commas, quotes and newlines and neutralizes spreadsheet formulas', () => {
   const r = report()
-  const models = reportCsv(r, 'models', true).data
+  const models = reportCsv(r, 'models').data
   assert.ok(models.includes('"\'=HYPERLINK(""hostile"")"'))
-  const keys = reportCsv(r, 'keys', true).data
+  const keys = reportCsv(r, 'keys').data
   assert.ok(keys.includes('"\'\t@hostile,""key""\nnext line"'))
   assert.ok(!keys.includes('never-export-this-hash'))
   // No per-key history has been fetched: an unknown amount stays blank, never zero.
@@ -33,15 +33,16 @@ test('CSV escapes commas, quotes and newlines and neutralizes spreadsheet formul
 test('empty CSV still has headers, and lifetime key bounds do not imply a historical window', () => {
   const r = report()
   r.models = []
-  assert.equal(reportCsv(r, 'models', false).data.trim().split('\r\n').length, 1)
+  assert.equal(reportCsv(r, 'models').data.trim().split('\r\n').length, 1)
   r.range = 'all'
-  assert.ok(reportCsv(r, 'keys', false).data.includes('"all","","2026-11-10","false"'))
+  r.includeByok = false
+  assert.ok(reportCsv(r, 'keys').data.includes('"all","","2026-11-10","false"'))
 })
 
 test('CSV neutralizes each spreadsheet formula prefix including leading whitespace', () => {
   for (const name of ['=1+1', '+1+1', '-1+1', '@SUM(A1)', '  =1+1', '\r=1+1', '\n=1+1']) {
     const r = report()
     r.models[0].name = name
-    assert.ok(reportCsv(r, 'models', false).data.includes('"\'' + name + '"'), name)
+    assert.ok(reportCsv(r, 'models').data.includes('"\'' + name + '"'), name)
   }
 })

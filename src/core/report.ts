@@ -6,6 +6,7 @@ import type {
   DailyBar,
   DayRow,
   KeyInfo,
+  LimitReset,
   Measure,
   Range,
   Ranked,
@@ -14,6 +15,7 @@ import type {
   Tiles,
   TokenMix,
 } from '../protocol'
+import type { Snapshot } from './history'
 import { DAY_MS, addDays, daysBetween, daysInMonth, monthStart, utcDay } from './dates'
 
 export interface ReportInput {
@@ -22,7 +24,7 @@ export interface ReportInput {
   /** Per-key /activity rows keyed by key hash (completed days only). */
   keyRows: Record<string, DayRow[]>
   credits: { totalCredits: number; totalUsage: number }
-  snapshots: { t: number; totalUsage: number; totalCredits: number }[]
+  snapshots: Snapshot[]
   now: number
   range: Range
   measure: Measure
@@ -33,6 +35,9 @@ export interface ReportInput {
 
 const BURN_DAYS = 7
 
+/** Completed days each range covers; 'all' is unbounded. */
+export const RANGE_DAYS: Record<Exclude<Range, 'all'>, number> = { '7d': 7, '30d': 30 }
+
 const num = (v: unknown): number => {
   const n = Number(v)
   return Number.isFinite(n) ? n : 0
@@ -41,7 +46,7 @@ const num = (v: unknown): number => {
 const strOr = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback)
 
 /** Completed days a range covers before today; null for 'all'. */
-const rangeDays = (range: Range): number | null => (range === '7d' ? 7 : range === '30d' ? 30 : null)
+const rangeDays = (range: Range): number | null => (range === 'all' ? null : RANGE_DAYS[range])
 
 /** One range's boundaries, worked out once so every section of the report agrees. */
 export interface Window {
@@ -92,6 +97,17 @@ function prepareWindow(rows: DayRow[], range: Range, now: number): Window {
 
 const byName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
+/** Which usage fields a key's limit resets on; lifetime totals for a key with no reset period. */
+const RESET_FIELDS: Record<LimitReset, { usage: (k: KeyInfo) => number; byok: (k: KeyInfo) => number | undefined }> = {
+  daily: { usage: (k) => k.usageDaily, byok: (k) => k.byokUsageDaily },
+  weekly: { usage: (k) => k.usageWeekly, byok: (k) => k.byokUsageWeekly },
+  monthly: { usage: (k) => k.usageMonthly, byok: (k) => k.byokUsageMonthly },
+}
+
+/** The API's reset string as a known period, or null when absent or unknown. */
+const asLimitReset = (v: unknown): LimitReset | null =>
+  typeof v === 'string' && v in RESET_FIELDS ? (v as LimitReset) : null
+
 export function normalizeActivity(apiRows: any[]): DayRow[] {
   return (apiRows ?? []).map((r) => ({
     date: strOr(r?.date).slice(0, 10),
@@ -123,7 +139,7 @@ export function normalizeKeys(apiKeys: any[]): KeyInfo[] {
     byokUsageDaily: num(k?.byok_usage_daily),
     byokUsageWeekly: num(k?.byok_usage_weekly),
     byokUsageMonthly: num(k?.byok_usage_monthly),
-    limitReset: ['daily', 'weekly', 'monthly'].includes(k?.limit_reset) ? k.limit_reset : null,
+    limitReset: asLimitReset(k?.limit_reset),
     includeByokInLimit: k?.include_byok_in_limit === true,
     expiresAt: typeof k?.expires_at === 'string' && Number.isFinite(Date.parse(k.expires_at)) ? k.expires_at : null,
     lastUsedAt: typeof k?.last_used_at === 'string' ? k.last_used_at : null,
@@ -143,8 +159,9 @@ function keyHealth(k: KeyInfo, now: number): ReportKey['health'] {
   const expires = k.expiresAt ? Date.parse(k.expiresAt) : NaN
   const expiry = expires <= now ? 'expired' : expires <= now + 7 * DAY_MS ? 'expiring' : null
   if (k.limit === null) return { expiry, limit: null, usedFraction: null }
-  const usage = k.limitReset === 'daily' ? k.usageDaily : k.limitReset === 'weekly' ? k.usageWeekly : k.limitReset === 'monthly' ? k.usageMonthly : k.usage
-  const byok = k.limitReset === 'daily' ? k.byokUsageDaily : k.limitReset === 'weekly' ? k.byokUsageWeekly : k.limitReset === 'monthly' ? k.byokUsageMonthly : k.byokUsage
+  const fields = k.limitReset ? RESET_FIELDS[k.limitReset] : null
+  const usage = fields ? fields.usage(k) : k.usage
+  const byok = fields ? fields.byok(k) : k.byokUsage
   const remaining = k.limitRemaining ?? k.limit - usage - (k.includeByokInLimit ? byok ?? 0 : 0)
   const usedFraction = k.limit > 0 ? Math.min(1, Math.max(0, 1 - remaining / k.limit)) : 1
   return { expiry, limit: k.limit === 0 || remaining <= 0 ? 'exhausted' : usedFraction >= 0.9 ? 'near' : null, usedFraction }
@@ -456,6 +473,8 @@ export function buildReport(input: ReportInput): Report {
     generatedAt: now,
     range,
     measure,
+    includeByok,
+    rangeStart: win.startDay,
     balance,
     tiles: { ...tiles, ...buildMonth(win, agg.monthToDate, recentSpendPerDay) },
     monthlyBudgetUsd: input.monthlyBudgetUsd ?? 0,

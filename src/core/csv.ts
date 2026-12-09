@@ -1,5 +1,6 @@
 import type { CsvExport, ExportKind, Report } from '../protocol'
 import { addDays, utcDay } from './dates'
+import { RANGE_DAYS } from './report'
 
 // Quote every cell; prefix untrusted spreadsheet formulas even when they start with whitespace.
 function cell(value: string | number | boolean | null | undefined): string {
@@ -8,12 +9,15 @@ function cell(value: string | number | boolean | null | undefined): string {
   return '"' + text.replace(/"/g, '""') + '"'
 }
 
-export function reportCsv(report: Report, kind: ExportKind, includeByok: boolean): CsvExport {
+export function reportCsv(report: Report, kind: ExportKind): CsvExport {
   const today = utcDay(report.generatedAt)
   const day = (offset: number): string => addDays(today, offset)
-  const start = report.range === 'all' ? kind === 'keys' ? '' : report.heatmap[0]?.date ?? '' : day(report.range === '7d' ? -7 : -30)
+  // 'all' takes its history bound from the report; lifetime keys have no window to show.
+  const start = report.range === 'all'
+    ? kind === 'keys' ? '' : report.rangeStart ?? ''
+    : day(-RANGE_DAYS[report.range])
   const end = kind === 'daily' || kind === 'keys' && report.range === 'all' ? today : day(-1)
-  const metadata = [new Date(report.generatedAt).toISOString(), report.range, start, end, includeByok]
+  const metadata = [new Date(report.generatedAt).toISOString(), report.range, start, end, report.includeByok]
   const header = ['generated_at_utc', 'range', 'range_start_utc', 'range_end_utc', 'include_byok']
   type Row = (string | number | boolean | null | undefined)[]
   let columns: string[], rows: Row[]

@@ -1,16 +1,15 @@
 // The worker's refresh loop: one in-flight OpenRouter refresh per key epoch, the background timer
 // and the startup read. The network work and its side effects stay with the worker; this only
 // decides when they run, and tells the panel when a cycle ends.
+import type { Result } from '../protocol'
 import { errText } from '../core/errors'
-
-export type RefreshResult = { ok: true } | { ok: false; error: string }
 
 export type RefreshDeps = {
   /** Whether each account is configured; a cycle refreshes whichever key is stored. */
   hasOpenRouter(): Promise<boolean>
   hasDeepSeek(): Promise<boolean>
   /** One OpenRouter refresh; `superseded()` turns true when the key changed under it. */
-  refreshOpenRouter(superseded: () => boolean): Promise<RefreshResult>
+  refreshOpenRouter(superseded: () => boolean): Promise<Result>
   /** A DeepSeek-only cycle: read the balance and run its side effects, in one view cycle. */
   refreshDeepSeekCycle(): Promise<void>
   notifyReportChanged(): void
@@ -31,7 +30,7 @@ const staleAtStartup = (at: number | null): boolean => at === null || Date.now()
 export class RefreshCoordinator {
   /** Bumped whenever the key is saved or cleared; a refresh started under an older value is discarded. */
   private epoch = 0
-  private refreshing: Promise<RefreshResult> | null = null
+  private refreshing: Promise<Result> | null = null
   private refreshEpoch = -1
   private timer: ReturnType<typeof setInterval> | null = null
 
@@ -48,12 +47,12 @@ export class RefreshCoordinator {
 
   // Refreshes share one in-flight run, except after the key changed: that one waits for the old run
   // (which will discard its result) and then starts afresh.
-  refresh(): Promise<RefreshResult> {
+  refresh(): Promise<Result> {
     if (this.refreshing && this.refreshEpoch === this.epoch) return this.refreshing
     const previous = this.refreshing
     const startedAt = this.epoch
     this.refreshEpoch = startedAt
-    const mine: Promise<RefreshResult> = (async () => {
+    const mine: Promise<Result> = (async () => {
       if (previous) await previous.catch(() => undefined)
       return this.deps.refreshOpenRouter(() => this.epoch !== startedAt)
     })().finally(async () => {

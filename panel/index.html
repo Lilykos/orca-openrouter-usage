@@ -430,6 +430,7 @@ const DISMISS_KEY = 'openrouter-usage:dismissed';
 const TABS = [['usage', 'Usage'], ['keys', 'Keys'], ['settings', 'Settings']];
 const RANGES = [['7d', '7D'], ['30d', '30D'], ['all', 'All']];
 const MEASURES = [['cost', 'Cost'], ['tokens', 'Tokens']];
+// Mirrors RANGE_DAYS in src/core/report.ts; the panel cannot import modules inside its inline script (CSP).
 const RANGE_DAYS = { '7d': 7, '30d': 30 };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -644,6 +645,7 @@ const AGENT_HUES = [265, 165, 215, 300, 190, 95, 330, 245];
 const agentHue = (name) => { let h = 7; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 997; return AGENT_HUES[h % AGENT_HUES.length]; };
 const keyName = (k) => k.name || k.label || String(k.hash || '').slice(0, 8) || 'Unnamed key';
 const keySpend = (k, range) => (k.spendByRange ? k.spendByRange[range] : k.spend);
+// Display names for protocol's LimitReset; the panel cannot import the worker's type (CSP).
 const RESET = { daily: 'daily', weekly: 'weekly', monthly: 'monthly' };
 
 // One warning per thing worth acting on. Ids carry what makes them new again (a date, a key, a month).
@@ -1256,7 +1258,7 @@ function keysHtml(rep) {
   };
   const detail = (k) => {
     const h = k.health || {};
-    const inc = state.settings ? state.settings.includeByok : true;
+    const inc = rep.includeByok;
     const with_ = (v, b) => v + (inc ? b || 0 : 0);
     const cells = [
       ['Today', money(with_(k.usageDaily, k.byokUsageDaily))],
@@ -2113,6 +2115,8 @@ function makeMock() {
     const monthProjected = recentSpend == null ? null : round4(monthToDate + recentSpend * (dim - +today.slice(8, 10)));
     return {
       generatedAt: Date.now(), range, measure,
+      includeByok: settings.includeByok,
+      rangeStart: range === 'all' ? addDays(today, -HISTORY) : addDays(today, -span),
       balance: { remaining, burnPerDay, daysLeft },
       tiles: { spend: round4(spend), today: round4(todayCost), tokensIn: tokIn, tokensOut: tokOut, reasoning, requests,
         avgCostPerRequest: requests ? round4(spend / requests) : null, cacheHitRate: tokIn ? cached / tokIn : null, monthToDate, monthProjected },

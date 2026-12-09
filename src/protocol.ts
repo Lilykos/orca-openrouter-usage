@@ -6,6 +6,12 @@ export type Measure = 'cost' | 'tokens'
 export type ExportKind = 'daily' | 'models' | 'keys'
 export interface CsvExport { suggestedName: string; mimeType: string; data: string }
 
+/** The worker's answer to an action: a success carrying `T`'s fields, or a plain-English error. */
+export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
+
+/** How often an API key's spending limit resets. */
+export type LimitReset = 'daily' | 'weekly' | 'monthly'
+
 /** One /activity row, normalised. `date` is the first 10 chars of the API's date string. */
 export interface DayRow {
   date: string
@@ -36,7 +42,7 @@ export interface KeyInfo {
   byokUsageDaily?: number
   byokUsageWeekly?: number
   byokUsageMonthly?: number
-  limitReset?: 'daily' | 'weekly' | 'monthly' | null
+  limitReset?: LimitReset | null
   includeByokInLimit?: boolean
   expiresAt?: string | null
   lastUsedAt: string | null
@@ -123,6 +129,10 @@ export interface Report {
   generatedAt: number
   range: Range
   measure: Measure
+  /** Whether spend figures include BYOK usage; the panel and CSV read this instead of re-deriving it. */
+  includeByok: boolean
+  /** First completed day in the range; for 'all', the first stored day; null when there is no history. */
+  rangeStart: string | null
   balance: Balance
   tiles: Tiles
   monthlyBudgetUsd: number
@@ -142,6 +152,14 @@ export interface Report {
   stale: { since: number; error: string } | null
 }
 
+/** A DeepSeek balance as the API reports it. */
+export interface DeepSeekBalance {
+  currency: string
+  total: number
+  granted: number
+  toppedUp: number
+}
+
 /** What can be worked out about a DeepSeek balance from the readings kept: all estimates. */
 export interface DeepSeekStats {
   spent7d: number | null
@@ -153,26 +171,25 @@ export interface DeepSeekStats {
   runsOutOn: string | null
 }
 
+/** A DeepSeek balance plus the estimates worked out from the readings kept. */
+export interface DeepSeekBalanceView extends DeepSeekBalance {
+  /** Mean daily spend from balance snapshots over the last 7 days; null with under 12 hours of history. */
+  burnPerDay: number | null
+  daysLeft: number | null
+  /** How much the balance dropped since UTC midnight, ignoring top-ups; null before today's first reading. */
+  spentToday: number | null
+  /** The last two weeks of readings, oldest first, at most 48 points, for a sparkline. */
+  history: { t: number; total: number }[]
+  stats: DeepSeekStats
+}
+
 /** The optional DeepSeek account, or null in requests when no DeepSeek key is saved. */
 export interface DeepSeekView {
   /** The saved key, masked (e.g. sk-…cdef). */
   label: string
   /** DeepSeek's own flag: whether the balance is enough for API calls. Null before the first reading. */
   available: boolean | null
-  balances: {
-    currency: string
-    total: number
-    granted: number
-    toppedUp: number
-    /** Mean daily spend from balance snapshots over the last 7 days; null with under 12 hours of history. */
-    burnPerDay: number | null
-    daysLeft: number | null
-    /** How much the balance dropped since UTC midnight, ignoring top-ups; null before today's first reading. */
-    spentToday: number | null
-    /** The last two weeks of readings, oldest first, at most 48 points, for a sparkline. */
-    history: { t: number; total: number }[]
-    stats: DeepSeekStats
-  }[]
+  balances: DeepSeekBalanceView[]
   /** When the balance was last read, ms epoch. */
   updatedAt: number | null
   /** The last failure reading the balance, in plain English; null when the last read worked. */
@@ -220,27 +237,27 @@ declare module 'orca' {
     /** Verifies the management key against OpenRouter, then stores it and refreshes. */
     'keys.save': {
       input: { mgmtKey: string }
-      output: { ok: true; label: string } | { ok: false; error: string }
+      output: Result<{ label: string }>
     }
     /** Re-verifies the stored management key. */
-    'connection.test': { output: { ok: true; label: string } | { ok: false; error: string } }
-    'keys.clear': { output: { ok: true } }
+    'connection.test': { output: Result<{ label: string }> }
+    'keys.clear': { output: Result }
     'settings.get': { output: Settings }
     /** Validates and stores the given fields (clamping numbers), answers the full settings. */
     'settings.set': { input: Partial<Settings>; output: Settings }
     'report.get': { input: { range: Range; measure: Measure }; output: Report | null }
     /** Tags a key with the agent or app that uses it (trimmed, at most 40 characters); null or blank clears it. */
-    'key.setAgent': { input: { hash: string; agent: string | null }; output: { ok: true; agent: string | null } }
+    'key.setAgent': { input: { hash: string; agent: string | null }; output: Result<{ agent: string | null }> }
     'export.csv': { input: { range: Range; kind: ExportKind }; output: CsvExport }
-    'refresh': { output: { ok: true } | { ok: false; error: string } }
+    'refresh': { output: Result }
     /** The DeepSeek account, or null when no DeepSeek key is saved. */
     'deepseek.get': { output: DeepSeekView | null }
     /** Verifies a DeepSeek API key by reading its balance, then stores it. */
-    'deepseek.save': { input: { apiKey: string }; output: { ok: true; label: string } | { ok: false; error: string } }
+    'deepseek.save': { input: { apiKey: string }; output: Result<{ label: string }> }
     /** Re-reads the balance with the stored DeepSeek key; a success also records the reading. */
-    'deepseek.test': { output: { ok: true } | { ok: false; error: string } }
+    'deepseek.test': { output: Result }
     /** Forgets the DeepSeek key and everything read with it. */
-    'deepseek.clear': { output: { ok: true } }
+    'deepseek.clear': { output: Result }
   }
   interface PluginPanelEvents {
     /** The worker finished a refresh; the panel should call report.get again. */

@@ -2,7 +2,7 @@
 // asks it for finished reports (src/protocol.ts) and never sees a key.
 import type { JsonValue } from 'orca'
 import type { OrcaWorkerApi } from 'orca/worker'
-import type { DayRow, DeepSeekView, KeyInfo, Measure, Range, Report, Settings, Status, Tiles } from './protocol'
+import type { DayRow, DeepSeekView, KeyInfo, Measure, Range, Report, Result, Settings, Status, Tiles } from './protocol'
 import { OpenRouterError, createClient, getActivity, getCredits, getKeyActivity, getKeyMeta, listKeys } from './core/openrouter'
 import { buildMonthTiles, buildReport, keyMayHaveRecentActivity, normalizeActivity, normalizeKeys, todaySpend } from './core/report'
 import { addSnapshot, mergeDays, pruneRows, type Snapshot } from './core/history'
@@ -12,7 +12,7 @@ import { reportCsv } from './core/csv'
 import { errText } from './core/errors'
 import { AlertService, type AlertState } from './services/alerts'
 import { CycleView } from './services/cycle'
-import { RefreshCoordinator, type RefreshResult } from './services/refresh'
+import { RefreshCoordinator } from './services/refresh'
 import { SettingsService } from './services/settings'
 import { StatusBarPresenter } from './services/status-bar'
 
@@ -289,12 +289,12 @@ export default function activate(orca: OrcaWorkerApi): void {
     return report
   }
 
-  async function doRefresh(superseded: () => boolean): Promise<RefreshResult> {
+  async function doRefresh(superseded: () => boolean): Promise<Result> {
     const key = await orca.secrets.get(MGMT_KEY)
     if (!key) return { ok: false as const, error: 'No management key configured.' }
     const meta = await store.get('meta')
-    const changedMsg: RefreshResult = { ok: false as const, error: 'The key changed during the refresh.' }
-    let outcome: RefreshResult
+    const changedMsg: Result = { ok: false as const, error: 'The key changed during the refresh.' }
+    let outcome: Result
     try {
       const client = createClient({ key })
       // /activity without a date returns all 30 completed days in one call.
@@ -474,7 +474,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('status.get', () => status())
 
   // Verifies a management key; the label OpenRouter reports is masked, so it is safe to show.
-  async function verifyKey(key: string): Promise<{ ok: true; label: string } | { ok: false; error: string }> {
+  async function verifyKey(key: string): Promise<Result<{ label: string }>> {
     try {
       const client = createClient({ key })
       const meta = await getKeyMeta(client)
@@ -564,7 +564,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const settings = await readSettings()
     const report = await currentReport(range, 'cost', settings)
     if (!report) throw new Error('No usage data to export. Connect and refresh first.')
-    return reportCsv(report, kind, settings.includeByok)
+    return reportCsv(report, kind)
   })
 
   orca.panels.handle('refresh', () => refreshes.refresh())

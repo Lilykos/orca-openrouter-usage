@@ -2,6 +2,7 @@
 // DeepSeek's API exposes only the current balance (GET /user/balance), not usage history.
 // Errors never carry the API key.
 
+import type { DeepSeekBalance, DeepSeekStats } from '../protocol'
 import { DAY_MS, daysBetween, daysInMonth, monthStart, utcDay } from './dates'
 
 export const DEEPSEEK_BASE_URL = 'https://api.deepseek.com'
@@ -17,13 +18,6 @@ export class DeepSeekError extends Error {
     this.code = code
     this.status = status
   }
-}
-
-export interface DeepSeekBalance {
-  currency: string
-  total: number
-  granted: number
-  toppedUp: number
 }
 
 export interface DeepSeekAccount {
@@ -195,22 +189,8 @@ export function daysFromSnapshots(snapshots: DeepSeekSnapshot[]): DsDays {
   return days
 }
 
-export interface DsStats {
-  spent7d: number | null
-  spentMonth: number | null
-  toppedUp30d: number
-  /** Spend in the rest of the UTC month at the recent rate, added to what is spent already; null without a rate. */
-  projectedMonth: number | null
-  /** The last 14 UTC days, oldest first, zero where nothing was seen. */
-  daily: { date: string; spent: number }[]
-  /** The first day any reading was kept for, or null. */
-  trackedSince: string | null
-  /** The UTC date the balance runs out at the recent rate, or null. */
-  runsOutOn: string | null
-}
-
 /** Everything that can be worked out from the daily records for one currency. */
-export function dsStats(days: DsDays, currency: string, now: number, total: number, burn: number | null, daysLeft: number | null): DsStats {
+export function dsStats(days: DsDays, currency: string, now: number, total: number, burn: number | null, daysLeft: number | null): DeepSeekStats {
   const byDate = days[currency] ?? {}
   const dates = Object.keys(byDate).sort()
   const today = utcDay(now)

@@ -79,6 +79,9 @@ const clampNumber = (v: unknown, min: number, max: number, fallback: number): nu
 
 const usd = (n: number): string => `$${n.toFixed(2)}`
 const utcDay = (t: number): string => new Date(t).toISOString().slice(0, 10)
+/** A restart re-reads an account only when its last reading is older than this, so a quick restart is cheap. */
+const STARTUP_STALE_MS = 60_000
+const staleAtStartup = (at: number | null): boolean => at === null || Date.now() - at > STARTUP_STALE_MS
 
 export default function activate(orca: OrcaWorkerApi): void {
   // Background work nobody awaits: a rejection here would crash the worker, so log it instead.
@@ -424,9 +427,15 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
     if (!(await orca.secrets.get(DS_KEY))) return
     // DeepSeek on its own: refreshDeepSeek only stores the reading, so do the rest of the cycle here.
-    await refreshDeepSeek()
-    await updateStatusBar()
-    await checkDeepSeekAlert()
+    // A failing side effect (status bar, alert) is logged, as in doRefresh, and must not skip the
+    // panel notification: the balance in storage may already be newer than what the panel shows.
+    try {
+      await refreshDeepSeek()
+      await updateStatusBar()
+      await checkDeepSeekAlert()
+    } catch (e) {
+      orca.log(`post-refresh step failed: ${e instanceof Error ? e.message : 'error'}`)
+    }
     try {
       orca.panels.post('report.changed', { at: Date.now() })
       await postStatus()
@@ -689,10 +698,12 @@ export default function activate(orca: OrcaWorkerApi): void {
   // Refresh on start so the status bar is current, but only when the cache is older than a minute.
   detach(load<Meta>('meta', EMPTY_META).then(async (meta) => {
     if (await orca.secrets.get(MGMT_KEY)) {
-      if (meta.lastRefreshAt === null || Date.now() - meta.lastRefreshAt > 60_000) await refresh()
+      if (staleAtStartup(meta.lastRefreshAt)) await refresh()
       return
     }
-    // A DeepSeek-only setup still gets its first reading without waiting for the timer.
-    if (await orca.secrets.get(DS_KEY)) await refreshConfigured()
+    // A DeepSeek-only setup still gets a first reading, with the same freshness guard.
+    if (!(await orca.secrets.get(DS_KEY))) return
+    const ds = await load<(DeepSeekAccount & { at: number }) | null>('dsCache', null)
+    if (staleAtStartup(ds?.at ?? null)) await refreshConfigured()
   }))
 }

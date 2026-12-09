@@ -105,6 +105,9 @@ const views = [
   ['new account (usage)', 'dark,new', ['No models', 'Credits left']],
   ['new account (keys)', 'dark,new,tab=keys', ['No API keys']],
   ['offline', 'dark,offline', ["Couldn't load your usage"]],
+  ['revoked key', 'dark,revoked', ["Couldn't load your usage", 'revoked', 'Try again', 'Replace the key in Settings']],
+  ['long history (weekly buckets)', 'dark,longhistory', ['Credits left', 'since'], { range: 'all' }],
+  ['DeepSeek card with no stats yet', 'dark,deepseek-null,open', ['DeepSeek Stats', 'Soon', 'after 12 h of readings', 'From DeepSeek', 'so far']],
   ['DeepSeek card with a saved key', 'dark,deepseek', ['DeepSeek', '$12.50 left · ≈$0.90 today', 'Today · all accounts', 'DeepSeek', '≈$0.90', '· OpenRouter']],
   ['DeepSeek card opened', 'dark,deepseek,open', ['Balance', 'Spent today', 'Days left', 'Topped up', 'Top up', 'only shares your balance', 'Balance, last', 'DeepSeek Stats', 'Last 7 days', 'This month', 'Spent per day', 'From DeepSeek', 'Worked out here', 'Runs out around']],
   ['the banner adds both accounts up', 'dark,deepseek', ['Credits left · all accounts']],
@@ -311,6 +314,14 @@ try {
     check('inactive keys start folded away', $('[data-act="toggle"][data-val="inactive"]').getAttribute('aria-expanded') === 'false' && !$('#b-inactive'));
     await click('[data-act="toggle"][data-val="inactive"]');
     check('the arrow shows inactive keys', /Disabled/.test($('#b-inactive').innerText) && /Expired/.test($('#b-inactive').innerText));
+  `))
+  report(drive('dark,longhistory', `
+    localStorage.clear();
+    await click('[data-act="range"][data-val="all"]'); await wait(1200);
+    const bars = [...document.querySelectorAll('.chart .hit')];
+    check('a 93+ day All range draws one bar per week', bars.length > 10 && bars.length < 40);
+    check('those bars are labelled as weeks', bars.length > 0 && /^Week of /.test(bars[0].getAttribute('aria-label')));
+    check('the weekly bars cover the whole history', bars.length < 93);
   `))
   report(drive('dark,many', `
     localStorage.clear();

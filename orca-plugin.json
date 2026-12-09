@@ -89,7 +89,8 @@
         "description": "Notify and warn in the status bar when credits left drop below this. 0 turns it off.",
         "type": "number",
         "default": 5,
-        "minimum": 0
+        "minimum": 0,
+        "maximum": 1000000
       },
       {
         "key": "dailyBudgetUsd",
@@ -97,7 +98,8 @@
         "description": "Notify once per day when today's spend passes this. 0 turns it off.",
         "type": "number",
         "default": 0,
-        "minimum": 0
+        "minimum": 0,
+        "maximum": 1000000
       },
       {
         "key": "monthlyBudgetUsd",
@@ -105,7 +107,8 @@
         "description": "Warn when actual or projected UTC-month spend exceeds this. 0 turns it off; usage is never blocked.",
         "type": "number",
         "default": 0,
-        "minimum": 0
+        "minimum": 0,
+        "maximum": 1000000
       },
       {
         "key": "notifications",

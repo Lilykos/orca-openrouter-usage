@@ -95,6 +95,16 @@ test('normalizeKeys maps to camelCase with nulls for absent values', () => {
   assert.ok(keys[2].usage > 0)
 })
 
+test('normalizeKeys rejects reset periods inherited from Object.prototype', () => {
+  const data = normalizeKeys([
+    { hash: 'a', limit: 10, limit_reset: 'constructor' },
+    { hash: 'b', limit: 10, limit_reset: 'toString' },
+  ])
+  assert.deepEqual(data.map((k) => k.limitReset), [null, null])
+  const out = buildReport(baseInput({ keys: data })).keys
+  assert.deepEqual(out.map((k) => k.limitReset), [null, null])
+})
+
 test('7d keeps only the 7 completed days before today', () => {
   const out = filterRows(rows, '7d', NOW)
   assert.ok(out.length > 0)
@@ -431,6 +441,14 @@ test('key health handles expired keys, exhausted and zero limits, and invalid da
   assert.equal(out[1].health.limit, 'exhausted')
   assert.equal(out[2].health.expiry, null)
   assert.equal(out[2].health.usedFraction, null)
+})
+
+test('key health reads usage from the period the limit resets on', () => {
+  const fraction = (limitReset: string, periodUsage: Record<string, number>) =>
+    buildReport(baseInput({ keys: normalizeKeys([{ hash: 'k', limit: 10, limit_reset: limitReset, usage: 100, ...periodUsage }]) })).keys[0].health.usedFraction
+  assert.equal(fraction('daily', { usage_daily: 9 }), 0.9)
+  assert.equal(fraction('weekly', { usage_weekly: 9 }), 0.9)
+  assert.equal(fraction('monthly', { usage_monthly: 9 }), 0.9)
 })
 
 test('key health falls back to the reset-period usage and the key limit BYOK policy', () => {

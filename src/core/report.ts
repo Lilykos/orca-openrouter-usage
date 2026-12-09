@@ -106,7 +106,7 @@ const RESET_FIELDS: Record<LimitReset, { usage: (k: KeyInfo) => number; byok: (k
 
 /** The API's reset string as a known period, or null when absent or unknown. */
 const asLimitReset = (v: unknown): LimitReset | null =>
-  typeof v === 'string' && v in RESET_FIELDS ? (v as LimitReset) : null
+  typeof v === 'string' && Object.hasOwn(RESET_FIELDS, v) ? (v as LimitReset) : null
 
 export function normalizeActivity(apiRows: any[]): DayRow[] {
   return (apiRows ?? []).map((r) => ({

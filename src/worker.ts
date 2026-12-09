@@ -5,6 +5,7 @@ import type { BannerColor, DayRow, DeepSeekView, KeyInfo, Measure, Range, Report
 import { OpenRouterError, createClient, getActivity, getCredits, getKeyActivity, getKeyMeta, listKeys } from './core/openrouter'
 import { buildReport, keyMayHaveRecentActivity, normalizeActivity, normalizeKeys, todaySpend } from './core/report'
 import { addSnapshot, mergeDays, pruneRows, type Snapshot } from './core/history'
+import { utcDay } from './core/dates'
 import { addSnapshots, addToDays, balanceHistory, burnPerDay, daysFromSnapshots, dsStats, spentSince, describeDeepSeekError, getBalance, maskKey, DeepSeekError, type DeepSeekAccount, type DeepSeekSnapshot, type DsDays } from './core/deepseek'
 import { reportCsv } from './core/csv'
 
@@ -78,7 +79,6 @@ const clampNumber = (v: unknown, min: number, max: number, fallback: number): nu
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback
 
 const usd = (n: number): string => `$${n.toFixed(2)}`
-const utcDay = (t: number): string => new Date(t).toISOString().slice(0, 10)
 
 export default function activate(orca: OrcaWorkerApi): void {
   // Background work nobody awaits: a rejection here would crash the worker, so log it instead.
@@ -472,7 +472,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       available: cache ? cache.available : null,
       balances: (cache?.balances ?? []).map((b) => {
         const burn = burnPerDay(snaps, b.currency, now)
-        const midnight = Date.parse(new Date(now).toISOString().slice(0, 10) + 'T00:00:00Z')
+        const midnight = Date.parse(utcDay(now) + 'T00:00:00Z')
         return { ...b, burnPerDay: burn, daysLeft: burn && burn > 0 ? b.total / burn : null, spentToday: spentSince(snaps, b.currency, midnight), history: balanceHistory(snaps, b.currency), stats: dsStats(days, b.currency, now, b.total, burn, burn && burn > 0 ? b.total / burn : null) }
       }),
       updatedAt: cache ? cache.at : null,

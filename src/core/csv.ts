@@ -1,4 +1,5 @@
 import type { CsvExport, ExportKind, Report } from '../protocol'
+import { addDays, utcDay } from './dates'
 
 // Quote every cell; prefix untrusted spreadsheet formulas even when they start with whitespace.
 function cell(value: string | number | boolean | null | undefined): string {
@@ -8,8 +9,8 @@ function cell(value: string | number | boolean | null | undefined): string {
 }
 
 export function reportCsv(report: Report, kind: ExportKind, includeByok: boolean): CsvExport {
-  const today = new Date(report.generatedAt).toISOString().slice(0, 10)
-  const day = (offset: number): string => new Date(Date.parse(today + 'T00:00:00Z') + offset * 86_400_000).toISOString().slice(0, 10)
+  const today = utcDay(report.generatedAt)
+  const day = (offset: number): string => addDays(today, offset)
   const start = report.range === 'all' ? kind === 'keys' ? '' : report.heatmap[0]?.date ?? '' : day(report.range === '7d' ? -7 : -30)
   const end = kind === 'daily' || kind === 'keys' && report.range === 'all' ? today : day(-1)
   const metadata = [new Date(report.generatedAt).toISOString(), report.range, start, end, includeByok]

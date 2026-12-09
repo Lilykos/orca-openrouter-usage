@@ -2,6 +2,8 @@
 // DeepSeek's API exposes only the current balance (GET /user/balance), not usage history.
 // Errors never carry the API key.
 
+import { DAY_MS, daysBetween, daysInMonth, monthStart, utcDay } from './dates'
+
 export const DEEPSEEK_BASE_URL = 'https://api.deepseek.com'
 
 export type DeepSeekErrorCode = 'unauthorized' | 'rate_limited' | 'server' | 'network' | 'bad_response'
@@ -38,7 +40,6 @@ export interface DeepSeekSnapshot {
 }
 
 const TIMEOUT_MS = 15_000
-const DAY_MS = 86_400_000
 const BURN_WINDOW_DAYS = 7
 /** Snapshots older than this are dropped. */
 const KEEP_DAYS = 14
@@ -162,7 +163,6 @@ export type DsDays = Record<string, Record<string, DsDay>>
 
 const KEEP_DAY_RECORDS = 120
 const r4 = (n: number): number => Math.round(n * 10_000) / 10_000
-const dayOf = (t: number): string => new Date(t).toISOString().slice(0, 10)
 
 /**
  * Folds one new reading into the daily records: a drop since the previous reading of that currency counts
@@ -171,7 +171,7 @@ const dayOf = (t: number): string => new Date(t).toISOString().slice(0, 10)
 export function addToDays(days: DsDays, prev: DeepSeekSnapshot | undefined, cur: DeepSeekSnapshot): DsDays {
   const out: DsDays = { ...days, [cur.currency]: { ...(days[cur.currency] ?? {}) } }
   const byDate = out[cur.currency]
-  const date = dayOf(cur.t)
+  const date = utcDay(cur.t)
   const row = { ...(byDate[date] ?? { spent: 0, toppedUp: 0 }) }
   if (prev) {
     const delta = cur.total - prev.total
@@ -213,13 +213,13 @@ export interface DsStats {
 export function dsStats(days: DsDays, currency: string, now: number, total: number, burn: number | null, daysLeft: number | null): DsStats {
   const byDate = days[currency] ?? {}
   const dates = Object.keys(byDate).sort()
-  const today = dayOf(now)
-  const back = (n: number): string => dayOf(now - n * DAY_MS)
+  const today = utcDay(now)
+  const monthFrom = monthStart(today)
+  const back = (n: number): string => utcDay(now - n * DAY_MS)
   const sumSince = (from: string, f: (d: DsDay) => number): number => r4(dates.filter((d) => d >= from && d <= today).reduce((a, d) => a + f(byDate[d]), 0))
-  const month = today.slice(0, 7)
-  const spentMonth = r4(dates.filter((d) => d.startsWith(month)).reduce((a, d) => a + byDate[d].spent, 0))
-  const dayOfMonth = Number(today.slice(8, 10))
-  const dim = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate()
+  const spentMonth = r4(dates.filter((d) => d >= monthFrom && d <= today).reduce((a, d) => a + byDate[d].spent, 0))
+  const dayOfMonth = daysBetween(monthFrom, today) + 1
+  const dim = daysInMonth(today)
   const daily: { date: string; spent: number }[] = []
   for (let i = 13; i >= 0; i--) {
     const d = back(i)
@@ -232,7 +232,7 @@ export function dsStats(days: DsDays, currency: string, now: number, total: numb
     projectedMonth: burn != null && dates.length ? r4(spentMonth + burn * (dim - dayOfMonth)) : null,
     daily,
     trackedSince: dates[0] ?? null,
-    runsOutOn: daysLeft != null && total > 0 ? dayOf(now + daysLeft * DAY_MS) : null,
+    runsOutOn: daysLeft != null && total > 0 ? utcDay(now + daysLeft * DAY_MS) : null,
   }
 }
 

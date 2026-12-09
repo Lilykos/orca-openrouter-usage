@@ -14,6 +14,7 @@ import type {
   Tiles,
   TokenMix,
 } from '../protocol'
+import { DAY_MS, addDays, daysBetween, daysInMonth, monthStart, utcDay } from './dates'
 
 export interface ReportInput {
   rows: DayRow[]
@@ -30,7 +31,6 @@ export interface ReportInput {
   stale: Report['stale']
 }
 
-const DAY_MS = 86_400_000
 const BURN_DAYS = 7
 
 const num = (v: unknown): number => {
@@ -40,13 +40,55 @@ const num = (v: unknown): number => {
 
 const strOr = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback)
 
-const utcDay = (t: number): string => new Date(t).toISOString().slice(0, 10)
-
-const addDays = (day: string, n: number): string =>
-  new Date(Date.parse(day + 'T00:00:00Z') + n * DAY_MS).toISOString().slice(0, 10)
-
 /** Completed days a range covers before today; null for 'all'. */
 const rangeDays = (range: Range): number | null => (range === '7d' ? 7 : range === '30d' ? 30 : null)
+
+/** One range's boundaries, worked out once so every section of the report agrees. */
+interface Window {
+  today: string
+  yesterday: string
+  /** Earliest completed day stored, or null when there is no history. */
+  firstStored: string | null
+  /** First completed day in the range; for 'all', the first stored day. */
+  startDay: string | null
+  /** Every completed day in the range, oldest first. */
+  days: string[]
+  /** Days the range covers; null for 'all'. */
+  count: number | null
+  /** First day of the equal period before the range; null for 'all'. */
+  previousStart: string | null
+  /** First day of the burn window, which ignores the range. */
+  burnFrom: string
+  /** First day of the current UTC month. */
+  monthStart: string
+}
+
+/** Every UTC day from `from` to `to` inclusive, oldest first. */
+function daySpan(from: string, to: string): string[] {
+  const out: string[] = []
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d)
+  return out
+}
+
+function prepareWindow(rows: DayRow[], range: Range, now: number): Window {
+  const today = utcDay(now)
+  const yesterday = addDays(today, -1)
+  const stored = rows.map((r) => r.date).filter((d) => !!d && d < today)
+  const firstStored = stored.length > 0 ? stored.reduce((a, b) => (a < b ? a : b)) : null
+  const count = rangeDays(range)
+  const startDay = count !== null ? addDays(today, -count) : firstStored
+  return {
+    today,
+    yesterday,
+    firstStored,
+    startDay,
+    days: startDay === null ? [] : daySpan(startDay, yesterday),
+    count,
+    previousStart: count === null ? null : addDays(today, -2 * count),
+    burnFrom: addDays(today, -BURN_DAYS),
+    monthStart: monthStart(today),
+  }
+}
 
 const byName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -113,17 +155,15 @@ function valueOf(row: DayRow, measure: Measure, includeByok: boolean): number {
   return measure === 'cost' ? rowCost(row, includeByok) : row.prompt + row.completion
 }
 
+/** Completed UTC days only (never today), starting at `startDay` when it is known. */
+const completedDays = (rows: DayRow[], today: string, startDay: string | null): DayRow[] =>
+  rows.filter((r) => !!r.date && r.date < today && (startDay === null || r.date >= startDay))
+
 /** Completed UTC days only (never today), limited to the range. */
 export function filterRows(rows: DayRow[], range: Range, now: number): DayRow[] {
   const today = utcDay(now)
-  const n = rangeDays(range)
-  const from = n === null ? null : addDays(today, -n)
-  return rows.filter(
-    (r) =>
-      !!r.date &&
-      r.date < today &&
-      (from === null || r.date >= from)
-  )
+  const count = rangeDays(range)
+  return completedDays(rows, today, count === null ? null : addDays(today, -count))
 }
 
 function rank(rows: DayRow[], keyOf: (r: DayRow) => string, includeByok: boolean): Ranked[] {
@@ -157,10 +197,9 @@ export function keyMayHaveRecentActivity(k: KeyInfo, now: number): boolean {
 
 export function buildReport(input: ReportInput): Report {
   const { rows, keys, keyRows, credits, snapshots, now, range, measure, includeByok, stale } = input
-  const today = utcDay(now)
-  const yesterday = addDays(today, -1)
+  const win = prepareWindow(rows, range, now)
   const inc = includeByok
-  const scoped = filterRows(rows, range, now)
+  const scoped = completedDays(rows, win.today, win.startDay)
 
   // Tiles: spend and token counts come from scoped rows; "today" comes from key totals only.
   let spend = 0
@@ -189,13 +228,7 @@ export function buildReport(input: ReportInput): Report {
   }
 
   // Daily bars: one per completed UTC day in the range, zero-filled.
-  const stored = rows.map((r) => r.date).filter((d) => !!d && d < today)
-  const firstStored = stored.length > 0 ? stored.reduce((a, b) => (a < b ? a : b)) : null
-  const n = rangeDays(range)
-  const startDay = n !== null ? addDays(today, -n) : firstStored
-  const days: string[] = []
-  if (startDay !== null) for (let d = startDay; d <= yesterday; d = addDays(d, 1)) days.push(d)
-
+  const { days } = win
   const emptyMix = (): TokenMix => ({ cachedPrompt: 0, uncachedPrompt: 0, completion: 0, reasoning: 0 })
   const bars = new Map<string, DailyBar>()
   for (const d of days) bars.set(d, { date: d, total: 0, byModel: {}, mix: emptyMix(), partial: false })
@@ -212,7 +245,7 @@ export function buildReport(input: ReportInput): Report {
   }
   const daily: DailyBar[] = days.map((d) => bars.get(d)!)
   if (measure === 'cost') {
-    daily.push({ date: today, total: tiles.today, byModel: {}, mix: emptyMix(), partial: true })
+    daily.push({ date: win.today, total: tiles.today, byModel: {}, mix: emptyMix(), partial: true })
   }
 
   // Token mix for the range.
@@ -224,7 +257,7 @@ export function buildReport(input: ReportInput): Report {
   }
 
   // Heatmap: daily cost over all completed history, ignoring range.
-  const history = rows.filter((r) => !!r.date && r.date < today)
+  const history = rows.filter((r) => !!r.date && r.date < win.today)
   const heat = new Map<string, { cost: number; tokens: number }>()
   for (const r of history) {
     const h = heat.get(r.date) ?? { cost: 0, tokens: 0 }
@@ -233,28 +266,23 @@ export function buildReport(input: ReportInput): Report {
     heat.set(r.date, h)
   }
   // /activity has no rows for idle days, but the calendar places cells by position: fill every day.
-  const heatmap: Report['heatmap'] = []
-  if (firstStored !== null) {
-    for (let d = firstStored; d <= yesterday; d = addDays(d, 1)) heatmap.push({ date: d, cost: heat.get(d)?.cost ?? 0, tokens: heat.get(d)?.tokens ?? 0 })
-  }
+  const heatmap: Report['heatmap'] = win.firstStored === null
+    ? []
+    : daySpan(win.firstStored, win.yesterday).map((d) => ({ date: d, cost: heat.get(d)?.cost ?? 0, tokens: heat.get(d)?.tokens ?? 0 }))
 
   // Intraday: today's credit-balance snapshots.
   const intraday = snapshots
-    .filter((s) => utcDay(s.t) === today)
+    .filter((s) => utcDay(s.t) === win.today)
     .sort((a, b) => a.t - b.t)
     .map((s) => ({ t: s.t, remaining: s.totalCredits - s.totalUsage }))
 
-  const historyDays =
-    firstStored === null
-      ? 0
-      : Math.max(0, Math.round((Date.parse(yesterday + 'T00:00:00Z') - Date.parse(firstStored + 'T00:00:00Z')) / DAY_MS) + 1)
+  const historyDays = win.firstStored === null ? 0 : daysBetween(win.firstStored, win.yesterday) + 1
 
-  const previousStart = n === null ? null : addDays(today, -2 * n)
-  const canCompare = previousStart !== null && firstStored !== null && firstStored <= previousStart
-  const previousRows = canCompare ? history.filter((r) => r.date >= previousStart! && r.date < startDay!) : []
+  const canCompare = win.previousStart !== null && win.firstStored !== null && win.firstStored <= win.previousStart
+  const previousRows = canCompare ? history.filter((r) => r.date >= win.previousStart! && r.date < win.startDay!) : []
   const previous = previousRows.reduce((sum, r) => sum + rowCost(r, inc), 0)
   const comparison = canCompare ? {
-    days: n!, current: spend, previous,
+    days: win.count!, current: spend, previous,
     changePercent: previous > 0 ? (spend - previous) / previous * 100 : spend > 0 ? null : 0,
   } : null
   const previousModels = new Map(rank(previousRows, (r) => r.model, inc).map((m) => [m.name, m.cost]))
@@ -264,10 +292,9 @@ export function buildReport(input: ReportInput): Report {
   let burnPerDay: number | null = null
   let recentSpendPerDay: number | null = null
   if (rows.length > 0) {
-    const from = addDays(today, -BURN_DAYS)
     let sum = 0
     let spend = 0
-    for (const r of history) if (r.date >= from) {
+    for (const r of history) if (r.date >= win.burnFrom) {
       sum += r.usage
       spend += rowCost(r, inc)
     }
@@ -293,12 +320,11 @@ export function buildReport(input: ReportInput): Report {
     .sort((a, b) => measured(b) - measured(a) || byName(a.name, b.name))
 
   // This month so far (UTC calendar month) and where it lands at the recent daily rate.
-  const monthStart = today.slice(0, 8) + '01'
   let monthToDate = tiles.today
-  for (const r of history) if (r.date >= monthStart) monthToDate += rowCost(r, inc)
-  const dayOfMonth = Number(today.slice(8, 10))
-  const daysInMonth = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate()
-  const monthProjected = recentSpendPerDay === null ? null : monthToDate + recentSpendPerDay * (daysInMonth - dayOfMonth)
+  for (const r of history) if (r.date >= win.monthStart) monthToDate += rowCost(r, inc)
+  const dayOfMonth = daysBetween(win.monthStart, win.today) + 1
+  const daysThisMonth = daysInMonth(win.today)
+  const monthProjected = recentSpendPerDay === null ? null : monthToDate + recentSpendPerDay * (daysThisMonth - dayOfMonth)
 
   return {
     generatedAt: now,

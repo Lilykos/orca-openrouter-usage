@@ -337,6 +337,8 @@ export default function activate(orca: OrcaWorkerApi): void {
           if (label) await store.set('keyLabel', label.label)
         }
         await refreshDeepSeek()
+        // An out-of-cycle update may have cached the balance read before this refresh.
+        dsView.clear()
         await statusBar.update()
         if (outcome.ok) await alerts.checkOpenRouter()
         await alerts.checkDeepSeek()
@@ -354,6 +356,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     refreshOpenRouter: (superseded) => doRefresh(superseded),
     refreshDeepSeekCycle: () => dsView.cycle(async () => {
       await refreshDeepSeek()
+      // An out-of-cycle update may have cached the balance read before this refresh.
+      dsView.clear()
       await statusBar.update()
       await alerts.checkDeepSeek()
     }),

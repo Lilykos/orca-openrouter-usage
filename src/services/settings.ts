@@ -122,7 +122,13 @@ export class SettingsService {
     for (const k of changed) {
       // Record before writing: the host may echo the change before the write resolves.
       this.written.set(k, JSON.stringify(next[k]))
-      await this.deps.write(k, next[k] as JsonValue)
+      try {
+        await this.deps.write(k, next[k] as JsonValue)
+      } catch (e) {
+        // No echo is coming for a refused write; forgetting it keeps a later real change visible.
+        this.written.delete(k)
+        throw e
+      }
     }
     if (changed.length > 0) {
       await this.deps.rearmAlerts(changed)

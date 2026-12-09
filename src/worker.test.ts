@@ -637,6 +637,34 @@ test('DeepSeek alerts respect the notifications switch', async () => {
   assert.equal(host.callsOf('notifications.show').length, 0)
 })
 
+// A status-bar update can run on its own while a refresh is still reading DeepSeek (a settings
+// change, or the startup update). That pre-refresh reading must not be left for the refresh's own
+// bar and alert: both are built after the new balance lands.
+test('a mid-refresh status bar update does not serve the pre-refresh DeepSeek balance', async () => {
+  const { host, worker } = await connected({ lowBalanceUsd: 5 })
+  const ds = { total: '20.00' }
+  await withFetch(withDeepSeek(ds), () => worker.request('deepseek.save', { apiKey: DS }))
+  ds.total = '3.00'
+  let release!: () => void
+  let entered!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  const started = new Promise<void>((resolve) => { entered = resolve })
+  const base = withDeepSeek(ds)
+  await withFetch((async (input, init) => {
+    if (new URL(String(input)).host === 'api.deepseek.com') { entered(); await gate }
+    return base(input, init)
+  }) as typeof fetch, async () => {
+    const refresh = worker.request('refresh') // blocked on the DeepSeek balance
+    await started
+    await worker.request('settings.set', { includeByok: false }) // an out-of-cycle status bar update
+    release()
+    await refresh
+  })
+  const titles = host.callsOf('notifications.show').map((c) => String((c as { title: string }).title)).filter((t) => t.includes('DeepSeek'))
+  assert.ok(lastBar(host).tooltip?.includes('DeepSeek: $3.00 left'), lastBar(host).tooltip)
+  assert.deepEqual(titles, ['DeepSeek balance low'])
+})
+
 // The background timer, captured rather than waited on for a whole refresh interval.
 function captureTimer(): { tick: () => void; restore: () => void } {
   const original = globalThis.setInterval

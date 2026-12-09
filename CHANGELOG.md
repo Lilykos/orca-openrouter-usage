@@ -2,6 +2,7 @@
 
 ## 1.6.0
 
+- Remove two report fields nothing read (`models[].series` and `intraday`) and the balance-snapshot store that fed the latter, so refreshes write less to storage. No visible change.
 - Add provider icons and a banner Settings control, and use consistent Disconnect actions for both accounts.
 - Keep DeepSeek history when reconnecting the same key, and serialize balance updates and account changes to prevent overlapping operations from corrupting or restoring old data.
 - Reject malformed balance responses instead of treating blank amounts as zero. Handle empty OpenRouter retry headers and invalid credit totals safely.

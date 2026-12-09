@@ -2076,7 +2076,7 @@ function makeMock() {
       });
       return Object.values(m).map((o) => {
         const tok = o.prompt + o.completion;
-        return { ...o, previousCost: comparison ? sum(previousRows.filter((r) => r.model === o.name), cost) : null, cost: round4(o.cost), costPerMTok: tok ? round4((o.cost / tok) * 1e6) : null, series: [] };
+        return { ...o, previousCost: comparison ? sum(previousRows.filter((r) => r.model === o.name), cost) : null, cost: round4(o.cost), costPerMTok: tok ? round4((o.cost / tok) * 1e6) : null };
       }).sort((a, b) => (measure === 'tokens' ? b.prompt + b.completion - (a.prompt + a.completion) : b.cost - a.cost));
     };
     const heatBy = {};
@@ -2112,7 +2112,6 @@ function makeMock() {
       keys: NEW ? [] : keysFor(range),
       mix: { cachedPrompt: cached, uncachedPrompt: Math.max(0, tokIn - cached), completion: tokOut, reasoning },
       heatmap,
-      intraday: [],
       historyDays: HISTORY,
       stale: has('stale') ? { since: Date.now() - 3600e3, error: 'HTTP 503 from openrouter.ai (upstream timeout)' } : null
     };

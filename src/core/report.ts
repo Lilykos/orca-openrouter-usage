@@ -15,7 +15,6 @@ import type {
   Tiles,
   TokenMix,
 } from '../protocol'
-import type { Snapshot } from './history'
 import { DAY_MS, addDays, daysBetween, daysInMonth, monthStart, utcDay } from './dates'
 
 export interface ReportInput {
@@ -24,7 +23,6 @@ export interface ReportInput {
   /** Per-key /activity rows keyed by key hash (completed days only). */
   keyRows: Record<string, DayRow[]>
   credits: { totalCredits: number; totalUsage: number }
-  snapshots: Snapshot[]
   now: number
   range: Range
   measure: Measure
@@ -238,10 +236,9 @@ interface DaySums {
   mix: TokenMix
 }
 
-/** One model's sums over the range, with its per-day measured values for the sparkline. */
+/** One model's sums over the range. */
 export interface ModelTotals {
   totals: Totals
-  series: Map<string, number>
 }
 
 /** Everything the sections need, gathered in one walk over the rows. */
@@ -320,9 +317,8 @@ function aggregate(rows: DayRow[], win: Window, measure: Measure, inc: boolean, 
     day.mix.reasoning += r.reasoning
 
     let model = agg.models.get(r.model)
-    if (!model) agg.models.set(r.model, (model = { totals: zeroTotals(), series: new Map() }))
+    if (!model) agg.models.set(r.model, (model = { totals: zeroTotals() }))
     addRow(model.totals, r, inc)
-    model.series.set(r.date, (model.series.get(r.date) ?? 0) + v)
   }
   return agg
 }
@@ -400,11 +396,10 @@ export function buildMonthTiles(input: {
   return buildMonth(win, agg.monthToDate, recentSpendPerDay)
 }
 
-/** Ranked models by the active measure, with their previous-period cost and daily series. */
+/** Ranked models by the active measure, with their previous-period cost. */
 export function rankModels(
   models: Map<string, ModelTotals>,
   previousModels: Map<string, number>,
-  days: string[],
   measure: Measure,
   compare: boolean,
 ): Ranked[] {
@@ -421,7 +416,6 @@ export function rankModels(
       reasoning: m.totals.reasoning,
       cached: m.totals.cached,
       costPerMTok: mTokens > 0 ? m.totals.cost / mTokens : null,
-      series: days.map((d) => m.series.get(d) ?? 0),
     }
   })
   return out.sort((a, b) => measured(b) - measured(a) || byName(a.name, b.name))
@@ -435,14 +429,6 @@ export function buildMonth(win: Window, monthToDate: number, recentSpendPerDay: 
     monthToDate,
     monthProjected: recentSpendPerDay === null ? null : monthToDate + recentSpendPerDay * (daysThisMonth - dayOfMonth),
   }
-}
-
-/** Today's credit-balance snapshots, oldest first. */
-function buildIntraday(snapshots: ReportInput['snapshots'], win: Window): Report['intraday'] {
-  return snapshots
-    .filter((s) => utcDay(s.t) === win.today)
-    .sort((a, b) => a.t - b.t)
-    .map((s) => ({ t: s.t, remaining: s.totalCredits - s.totalUsage }))
 }
 
 /** One row per key, with its spend for every range and its health. */
@@ -462,7 +448,7 @@ export function buildKeys(keys: KeyInfo[], keyRows: Record<string, DayRow[]>, ra
 const historyDays = (win: Window): number => (win.firstStored === null ? 0 : daysBetween(win.firstStored, win.yesterday) + 1)
 
 export function buildReport(input: ReportInput): Report {
-  const { rows, keys, keyRows, credits, snapshots, now, range, measure, includeByok, stale } = input
+  const { rows, keys, keyRows, credits, now, range, measure, includeByok, stale } = input
   const win = prepareWindow(rows, range, now)
   const today = todaySpend(keys, includeByok)
   const agg = aggregate(rows, win, measure, includeByok, today)
@@ -480,11 +466,10 @@ export function buildReport(input: ReportInput): Report {
     monthlyBudgetUsd: input.monthlyBudgetUsd ?? 0,
     comparison: buildComparison(win, agg.scoped.cost, agg.previousCost),
     daily: buildDaily(win, agg.days, measure, tiles.today),
-    models: rankModels(agg.models, agg.previousModels, win.days, measure, canCompare(win)),
+    models: rankModels(agg.models, agg.previousModels, measure, canCompare(win)),
     keys: buildKeys(keys, keyRows, range, includeByok, now),
     mix: mixOf(agg.scoped),
     heatmap: buildHeatmap(win, agg.heat),
-    intraday: buildIntraday(snapshots, win),
     historyDays: historyDays(win),
     stale: stale ? { ...stale } : null,
   }

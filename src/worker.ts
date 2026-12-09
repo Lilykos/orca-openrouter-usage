@@ -5,7 +5,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import type { DayRow, DeepSeekView, KeyInfo, Measure, Range, Report, Result, Settings, Status, Tiles } from './protocol'
 import { OpenRouterError, createClient, getActivity, getCredits, getKeyActivity, getKeyMeta, listKeys } from './core/openrouter'
 import { buildMonthTiles, buildReport, keyMayHaveRecentActivity, normalizeActivity, normalizeKeys, todaySpend } from './core/report'
-import { addSnapshot, mergeDays, pruneRows, type Snapshot } from './core/history'
+import { mergeDays, pruneRows } from './core/history'
 import { startOfDay, utcDay } from './core/dates'
 import { addSnapshots, addToDays, balanceHistory, burnPerDay, daysFromSnapshots, dsStats, spentSince, describeDeepSeekError, getBalance, maskKey, DeepSeekError, type DeepSeekAccount, type DeepSeekSnapshot, type DsDays } from './core/deepseek'
 import { reportCsv } from './core/csv'
@@ -50,7 +50,6 @@ interface StoreShape {
   cache: Cache
   meta: Meta
   rows: DayRow[]
-  snapshots: Snapshot[]
   keyRows: Record<string, DayRow[]>
   keyFetch: KeyFetch
   keyAgents: Record<string, string>
@@ -71,7 +70,6 @@ const STORE = {
   cache: { empty: () => EMPTY_CACHE, scope: 'cache' },
   meta: { empty: () => EMPTY_META, scope: 'cache' },
   rows: { empty: (): DayRow[] => [], scope: 'cache' },
-  snapshots: { empty: (): Snapshot[] => [], scope: 'cache' },
   keyRows: { empty: (): Record<string, DayRow[]> => ({}), scope: 'cache' },
   keyFetch: { empty: (): KeyFetch => ({}), scope: 'cache' },
   keyAgents: { empty: (): Record<string, string> => ({}), scope: 'cache' },
@@ -262,13 +260,12 @@ export default function activate(orca: OrcaWorkerApi): void {
   }
 
   async function currentReport(range: Range, measure: Measure, given?: Settings): Promise<Report | null> {
-    const [cache, meta, agents, rows, keyRows, snapshots, settings] = await Promise.all([
+    const [cache, meta, agents, rows, keyRows, settings] = await Promise.all([
       store.get('cache'),
       store.get('meta'),
       store.get('keyAgents'),
       store.get('rows'),
       store.get('keyRows'),
-      store.get('snapshots'),
       given ?? readSettings(),
     ])
     if (!cache.credits) return null
@@ -277,7 +274,6 @@ export default function activate(orca: OrcaWorkerApi): void {
       keys: cache.keys,
       keyRows,
       credits: cache.credits,
-      snapshots,
       now: Date.now(),
       range,
       measure,
@@ -303,15 +299,9 @@ export default function activate(orca: OrcaWorkerApi): void {
       const keys = normalizeKeys(rawKeys)
       const keyData = await fetchKeyRows(client, keys, now)
       if (superseded()) return changedMsg
-      const [storedRows, storedSnapshots] = await Promise.all([store.get('rows'), store.get('snapshots')])
+      const storedRows = await store.get('rows')
       const rows = pruneRows(mergeDays(storedRows, normalizeActivity(rawRows)), now)
-      const snapshots = addSnapshot(storedSnapshots, {
-        t: now,
-        totalUsage: credits.totalUsage,
-        totalCredits: credits.totalCredits,
-      })
       await store.set('rows', rows)
-      await store.set('snapshots', snapshots)
       await store.set('cache', { credits, keys })
       await store.set('keyRows', keyData.rows)
       await store.set('keyFetch', keyData.fetched)

@@ -593,6 +593,79 @@ test('DeepSeek alerts respect the notifications switch', async () => {
   assert.equal(host.callsOf('notifications.show').length, 0)
 })
 
+// The background timer, captured rather than waited on for a whole refresh interval.
+function captureTimer(): { tick: () => void; restore: () => void } {
+  const original = globalThis.setInterval
+  const ticks: (() => void)[] = []
+  globalThis.setInterval = ((fn: () => void) => {
+    ticks.push(fn)
+    return { unref() {} }
+  }) as unknown as typeof setInterval
+  return {
+    tick: () => {
+      const fn = ticks[0]
+      assert.ok(fn, 'the worker installed a refresh timer')
+      fn()
+    },
+    restore: () => { globalThis.setInterval = original },
+  }
+}
+
+async function waitFor(cond: () => boolean, ms = 2000): Promise<void> {
+  const start = Date.now()
+  while (!cond()) {
+    if (Date.now() - start > ms) throw new Error('timed out waiting for the background refresh')
+    await new Promise((r) => setTimeout(r, 5))
+  }
+}
+
+const dsAlertTitles = (host: ReturnType<typeof mockHost>): string[] =>
+  host.callsOf('notifications.show').map((c) => String((c as { title: string }).title)).filter((t) => t.includes('DeepSeek'))
+
+test('a DeepSeek-only setup background-refreshes on the timer and fires its low-balance alert', async () => {
+  const timer = captureTimer()
+  try {
+    const host = mockHost({ settings: { lowBalanceUsd: 5 } })
+    const ds = { total: '12.50', calls: 0 }
+    await withFetch(withDeepSeek(ds), async () => {
+      const worker = await mountWorker(main, { host })
+      await worker.request('deepseek.save', { apiKey: DS })
+      assert.equal(host.data().secrets.mgmtKey, undefined) // the bug was: no management key, no timer refresh
+      const before = ds.calls ?? 0
+      ds.total = '3.00'
+      timer.tick()
+      await waitFor(() => (ds.calls ?? 0) > before)
+      await waitFor(() => dsAlertTitles(host).length === 1)
+      assert.deepEqual(dsAlertTitles(host), ['DeepSeek balance low'])
+      assert.equal(((await worker.request('deepseek.get')) as DeepSeekView).balances[0].total, 3)
+    })
+  } finally {
+    timer.restore()
+  }
+})
+
+test('with both keys the timer still reads DeepSeek exactly once per cycle', async () => {
+  const timer = captureTimer()
+  try {
+    const host = mockHost({ secrets: { mgmtKey: MGMT }, settings: { lowBalanceUsd: 0 } })
+    const ds = { total: '12.50', calls: 0 }
+    await withFetch(withDeepSeek(ds), async () => {
+      const worker = await mountWorker(main, { host })
+      await worker.request('refresh')
+      await worker.request('deepseek.save', { apiKey: DS })
+      const before = ds.calls ?? 0
+      ds.total = '11.00'
+      timer.tick()
+      await waitFor(() => (ds.calls ?? 0) > before)
+      await new Promise((r) => setTimeout(r, 50)) // any second, duplicate read would land here
+      assert.equal(ds.calls, before + 1)
+      assert.equal(((await worker.request('deepseek.get')) as DeepSeekView).balances[0].total, 11)
+    })
+  } finally {
+    timer.restore()
+  }
+})
+
 // ---- labelling a key with the agent that uses it ----
 
 test('a key can be labelled with its agent, and the label shows in the report', async () => {

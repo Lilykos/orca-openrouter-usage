@@ -415,12 +415,32 @@ export default function activate(orca: OrcaWorkerApi): void {
     return mine
   }
 
+  // One background cycle refreshes whichever accounts are configured. With an OpenRouter key,
+  // doRefresh re-reads DeepSeek once as its post-step, so a cycle never reads DeepSeek twice.
+  async function refreshConfigured(): Promise<void> {
+    if (await orca.secrets.get(MGMT_KEY)) {
+      await refresh()
+      return
+    }
+    if (!(await orca.secrets.get(DS_KEY))) return
+    // DeepSeek on its own: refreshDeepSeek only stores the reading, so do the rest of the cycle here.
+    await refreshDeepSeek()
+    await updateStatusBar()
+    await checkDeepSeekAlert()
+    try {
+      orca.panels.post('report.changed', { at: Date.now() })
+      await postStatus()
+    } catch (e) {
+      orca.log(`could not notify the panel: ${e instanceof Error ? e.message : 'error'}`)
+    }
+  }
+
   async function reschedule(): Promise<void> {
     const minutes = (await readSettings()).refreshMinutes
     // Clear only after the await, so concurrent calls cannot each leave a timer behind.
     if (timer) clearInterval(timer)
     const handle = setInterval(() => {
-      detach(orca.secrets.get(MGMT_KEY).then((k) => (k ? refresh() : undefined)))
+      detach(refreshConfigured())
     }, minutes * 60_000)
     // Don't hold the process open on the timer alone (the host keeps the worker alive).
     ;(handle as unknown as { unref?: () => void }).unref?.()
@@ -668,7 +688,11 @@ export default function activate(orca: OrcaWorkerApi): void {
   detach(reschedule())
   // Refresh on start so the status bar is current, but only when the cache is older than a minute.
   detach(load<Meta>('meta', EMPTY_META).then(async (meta) => {
-    if (!(await orca.secrets.get(MGMT_KEY))) return
-    if (meta.lastRefreshAt === null || Date.now() - meta.lastRefreshAt > 60_000) await refresh()
+    if (await orca.secrets.get(MGMT_KEY)) {
+      if (meta.lastRefreshAt === null || Date.now() - meta.lastRefreshAt > 60_000) await refresh()
+      return
+    }
+    // A DeepSeek-only setup still gets its first reading without waiting for the timer.
+    if (await orca.secrets.get(DS_KEY)) await refreshConfigured()
   }))
 }

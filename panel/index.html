@@ -71,7 +71,8 @@ p { margin: 0; }
 /* Shared clusters: one line each, so the rules below only carry what makes them different. */
 .side, .readout .m, .ds-stats .v, .ds-stats .s, .mrow .n, .kn, .kv .v, .acct .an, .alist .an { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-num, .pair .v, .readout .v, .chart .tick, .heat .tick, .ds-stats .v, .mrow .val, .mrow .pct, .kv1, .kv2, .small-keys .sk-v, .kv .v, .quad .v, .quad .s, .num input, .acct, .ds-spark-h, .alist .av, .alist .ap, .kvl-r b { font-variant-numeric: tabular-nums; }
-.icon-btn, .kav, .ds-av, .prov-av { width: 28px; height: 28px; display: inline-grid; place-items: center; }
+/* inline-grid (not grid) so this grouped selector can serve .icon-btn too; every emitter sits in a grid/flex parent, so it renders the same. */
+.icon-btn, .kav, .prov-av { width: 28px; height: 28px; display: inline-grid; place-items: center; }
 
 main { padding: 12px 14px 14px; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 main > * { min-width: 0; }
@@ -361,8 +362,8 @@ html:not(.light) .kav { color: hsl(var(--h) 70% 72%); background: hsl(var(--h) 5
 .ds-spark .area { fill: color-mix(in srgb, var(--ds) 14%, transparent); stroke: none; }
 .ds-spark .line { fill: none; stroke: var(--ds); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .ds-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
-.ds-av, .prov-av { border-radius: 50%; font-size: 12px; font-weight: 600; flex: none; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.ds-av.ds, .prov-av.ds { color: var(--ds); background: color-mix(in srgb, var(--ds) 16%, transparent); }
+.prov-av { border-radius: 50%; font-size: 12px; font-weight: 600; flex: none; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.prov-av.ds { color: var(--ds); background: color-mix(in srgb, var(--ds) 16%, transparent); }
 .prov-av.off { color: var(--muted); background: var(--neutral-bg); }
 .dshint { border: 1px dashed var(--border); border-radius: 10px; padding: 10px 8px 10px 12px; }
 .dh-row { display: flex; align-items: center; gap: 10px; }

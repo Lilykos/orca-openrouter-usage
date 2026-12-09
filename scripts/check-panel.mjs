@@ -190,6 +190,8 @@ const report = (results) => results.forEach(([name, ok]) => (ok ? pass(name) : f
 try {
   report(drive('dark', `
     localStorage.clear();
+    const gear = $('.banner [aria-label="Settings"]');
+    check('the banner has an accessible settings control', !!gear && gear.getAttribute('aria-pressed') === 'false');
     for (const [tab, marker] of [['keys', 'API keys'], ['settings', 'Alerts and budgets'], ['usage', 'Token mix']]) {
       await click('[data-act="tab"][data-val="' + tab + '"]');
       check('the ' + tab + ' tab shows its content', txt().includes(marker));
@@ -342,6 +344,8 @@ try {
     check('the panel follows Orca font preferences', getComputedStyle(document.body).fontFamily.includes('monospace'));
   `))
   report(drive('dark,tab=settings', `
+    check('both provider rows use their service icons', document.querySelectorAll('.conn.prov .prov-av svg').length === 2);
+    check('settings is selected on the banner', $('.banner [aria-label="Settings"]').getAttribute('aria-pressed') === 'true');
     await click('[data-act="tab"][data-val="usage"]');
     check('without a DeepSeek key there is no DeepSeek card', !$('#h-ds') && !/DeepSeek/.test($('.warns') ? $('.warns').innerText : ''));
     await click('[data-act="tab"][data-val="settings"]');
@@ -367,6 +371,7 @@ try {
     await click('[data-act="tab"][data-val="settings"]');
     await click('[data-act="ds-remove"]');
     check('removing the DeepSeek key asks first', !!$('[data-act="ds-remove-yes"]'));
+    check('both accounts use disconnect language', $('[data-act="disconnect-ask"]').textContent === 'Disconnect' && $('[data-act="ds-remove-yes"]').textContent === 'Disconnect');
     await click('[data-act="ds-remove-yes"]'); await wait(600);
     await click('[data-act="tab"][data-val="usage"]');
     check('removing it hides the card again', !$('#h-ds'));

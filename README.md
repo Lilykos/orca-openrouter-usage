@@ -1,5 +1,5 @@
 > [!IMPORTANT]
-> **OpenRouter Usage has been replaced by [fishbone API Usage](https://github.com/Lilykos/fishbone-api-usage).** It tracks OpenRouter and DeepSeek side by side, and it is a separate plugin with its own keys, settings and history, so connect your accounts again there. This plugin will not get new versions.
+> **Also available: [fishbone API Usage](https://github.com/Lilykos/fishbone-api-usage).** It tracks OpenRouter and DeepSeek side by side, and is a separate plugin with its own keys, settings and history, so connect your accounts again there.
 
 <div align="center">
 
@@ -58,7 +58,7 @@ A worker in Orca polls your accounts every few minutes with read-only `GET` requ
 
 - The **credits banner**: the orca and one number, the credits left across every account that can be added up (OpenRouter, plus DeepSeek when it is in dollars). Its colour is a setting (purple, gold, teal, rose or graphite) with a **Vivid** switch; Settings shows a half-size live preview. Top up either account from the ⋯ menu.
 - **Warnings** under the banner, each closable with an ×: credits running short, keys near or at their limit, keys expiring or expired, a passed monthly budget, and DeepSeek running low, used up or rejected.
-- Three tabs: **Usage**, **Keys** and **Settings**.
+- **Usage** and **Keys** tabs, with Settings opened from the cog on the credits banner.
 - **Usage**
   - Today and this month, with an optional monthly budget meter.
   - A one-colour daily chart for 7D, 30D or All, in Cost or Tokens. Hover a bar for that day's total; click a bar or a heatmap day to select it.
@@ -67,7 +67,7 @@ A worker in Orca polls your accounts every few minutes with read-only `GET` requ
   - A 26-week **activity heatmap**.
   - Token mix and Activity are collapsible, closed by default, each with a one-line summary. Selecting a day switches Models and Token mix to it.
 - **Keys** has its own 7D, 30D and All switch. Label a key with the agent that uses it (**Used by**, in its details) and a stacked bar shows spend per agent. Each key shows its share of spend, last use, limit meter, and badges only when something needs attention. Click a key for today, this week, this month, all time, its limit, expiry and label. Keys under 1% of spend fold behind a faded button unless they need attention; inactive keys fold under an arrow.
-- **Settings** is grouped into Accounts, Appearance, Alerts and budgets, Status bar and Data. Accounts lists OpenRouter and the optional DeepSeek key, each with a status badge and **Test connection**, **Replace key** and Disconnect or Remove. CSV export is in the ⋯ menu.
+- **Settings** is grouped into Accounts, Appearance, Alerts and budgets, Status bar and Data. Accounts lists OpenRouter and the optional DeepSeek key, each with a status badge and **Test connection**, **Replace key** and **Disconnect**. CSV export is in the ⋯ menu.
 - **Optional DeepSeek**: add a DeepSeek API key, in Settings or from the "Track DeepSeek too" strip on Usage. The banner adds its balance to OpenRouter's and Today lists each account in its own colour. A **DeepSeek Stats** card, tinted teal, shows what DeepSeek reports (balance, topped up, granted, status) and what is worked out here from how the balance moves: spent today, over 7 days and this month, a daily spend chart for 14 days, the balance trend, a month projection, when it runs out, and the top-ups seen. DeepSeek's API reports only a balance, so every spend figure is an estimate that starts from the day tracking began; top-ups are not counted as spend. Without a key the card is hidden.
 - A **status bar** item showing only what you spent today (OpenRouter, plus DeepSeek when it is in USD). Its tooltip lists each account's balance and today's spend; clicking it shows or hides the right sidebar. It turns amber or red when credits run low.
 - **Notifications** when credits run low or a daily or monthly budget is passed.
@@ -128,4 +128,4 @@ node scripts/check-panel.mjs # panel renders, click-through, HTML-injection and 
 
 ## Licence
 
-MIT
+MIT. The OpenRouter and DeepSeek marks are from [LobeHub Icons](https://github.com/lobehub/lobe-icons), under the [MIT licence](branding/LOBEHUB-ICONS-LICENSE.txt); they identify their respective services.

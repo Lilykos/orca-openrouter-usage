@@ -50,7 +50,7 @@ const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(r
 
 /** Retry-After in seconds; undefined when absent or not a number of seconds. */
 function parseRetryAfterMs(header: string | null): number | undefined {
-  if (header === null) return undefined
+  if (header === null || !header.trim()) return undefined
   const seconds = Number(header.trim())
   if (!Number.isFinite(seconds) || seconds < 0) return undefined
   return Math.round(seconds * 1000)
@@ -139,7 +139,7 @@ function arrayOf(body: unknown, path: string): any[] {
 export async function getCredits(c: OpenRouterClient): Promise<{ totalCredits: number; totalUsage: number }> {
   const path = '/credits'
   const data = dataOf(await c.get<unknown>(path), path)
-  if (typeof data.total_credits !== 'number' || typeof data.total_usage !== 'number') throw badResponse(path)
+  if (typeof data.total_credits !== 'number' || !Number.isFinite(data.total_credits) || typeof data.total_usage !== 'number' || !Number.isFinite(data.total_usage)) throw badResponse(path)
   return { totalCredits: data.total_credits, totalUsage: data.total_usage }
 }
 

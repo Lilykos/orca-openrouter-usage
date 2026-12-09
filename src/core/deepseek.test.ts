@@ -19,6 +19,7 @@ test('parseBalance keeps every currency and skips unreadable rows', () => {
 test('parseBalance rejects a body without the expected fields', () => {
   assert.throws(() => parseBalance({ balance_infos: [] }), (e: unknown) => e instanceof DeepSeekError)
   assert.throws(() => parseBalance(null), (e: unknown) => e instanceof DeepSeekError)
+  assert.throws(() => parseBalance({ is_available: true, balance_infos: [{ currency: 'USD', total_balance: ' ' }] }), (e: unknown) => e instanceof DeepSeekError)
 })
 
 test('getBalance sends the key as a bearer token and maps failures', async () => {

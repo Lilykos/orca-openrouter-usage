@@ -429,28 +429,34 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   // ---- optional DeepSeek account: balance only; its failures never fail the OpenRouter refresh ----
   type DsMeta = { error: string | null; authFailed: boolean }
-  let dsEpoch = 0
+  // Serialize account operations so overlapping refreshes cannot double-count a balance change,
+  // and a refresh cannot restore data after a key has been removed or replaced.
+  let dsQueue: Promise<unknown> = Promise.resolve()
+  function withDeepSeekLock<T>(work: () => Promise<T>): Promise<T> {
+    const run = dsQueue.then(work)
+    dsQueue = run.catch(() => undefined)
+    return run
+  }
 
-  async function refreshDeepSeek(): Promise<void> {
-    const key = await orca.secrets.get(DS_KEY)
-    if (!key) return
-    const mine = dsEpoch
-    try {
-      const account = await getBalance(key)
-      if (mine !== dsEpoch) return
-      const now = Date.now()
-      const before = await load<DeepSeekSnapshot[]>('dsSnapshots', [])
-      let days = (await orca.storage.get('dsDays')) == null ? daysFromSnapshots(before) : await load<DsDays>('dsDays', {})
-      for (const b of account.balances) days = addToDays(days, [...before].reverse().find((s) => s.currency === b.currency), { t: now, currency: b.currency, total: b.total })
-      await orca.storage.set('dsCache', { ...account, at: now } as never)
-      await orca.storage.set('dsSnapshots', addSnapshots(before, account, now) as never)
-      await orca.storage.set('dsDays', days as never)
-      await orca.storage.set('dsMeta', { error: null, authFailed: false } as never)
-    } catch (e) {
-      if (mine !== dsEpoch) return
-      orca.log(`deepseek refresh failed: ${e instanceof DeepSeekError ? e.code : 'error'}`)
-      await orca.storage.set('dsMeta', { error: describeDeepSeekError(e), authFailed: e instanceof DeepSeekError && e.code === 'unauthorized' } as never)
-    }
+  function refreshDeepSeek(): Promise<void> {
+    return withDeepSeekLock(async () => {
+      const key = await orca.secrets.get(DS_KEY)
+      if (!key) return
+      try {
+        const account = await getBalance(key)
+        const now = Date.now()
+        const before = await load<DeepSeekSnapshot[]>('dsSnapshots', [])
+        let days = (await orca.storage.get('dsDays')) == null ? daysFromSnapshots(before) : await load<DsDays>('dsDays', {})
+        for (const b of account.balances) days = addToDays(days, [...before].reverse().find((s) => s.currency === b.currency), { t: now, currency: b.currency, total: b.total })
+        await orca.storage.set('dsCache', { ...account, at: now } as never)
+        await orca.storage.set('dsSnapshots', addSnapshots(before, account, now) as never)
+        await orca.storage.set('dsDays', days as never)
+        await orca.storage.set('dsMeta', { error: null, authFailed: false } as never)
+      } catch (e) {
+        orca.log(`deepseek refresh failed: ${e instanceof DeepSeekError ? e.code : 'error'}`)
+        await orca.storage.set('dsMeta', { error: describeDeepSeekError(e), authFailed: e instanceof DeepSeekError && e.code === 'unauthorized' } as never)
+      }
+    })
   }
 
   async function deepSeekView(): Promise<DeepSeekView | null> {
@@ -477,7 +483,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('deepseek.get', () => deepSeekView())
 
-  orca.panels.handle('deepseek.save', async ({ apiKey }) => {
+  orca.panels.handle('deepseek.save', ({ apiKey }) => withDeepSeekLock(async () => {
     const key = String(apiKey ?? '').trim()
     if (!key || /\s/.test(key)) return { ok: false as const, error: 'Enter your DeepSeek API key.' }
     let account: DeepSeekAccount
@@ -486,9 +492,13 @@ export default function activate(orca: OrcaWorkerApi): void {
     } catch (e) {
       return { ok: false as const, error: describeDeepSeekError(e) }
     }
-    dsEpoch++
-    for (const k of DS_STORE) await orca.storage.delete(k)
+    const previous = await orca.secrets.get(DS_KEY)
+    // Reconnecting the same key must retain the balance history and estimates.
+    if (previous === key) {
+      return { ok: true as const, label: await load<string>('dsLabel', maskKey(key)) }
+    }
     await orca.secrets.set(DS_KEY, key)
+    for (const k of DS_STORE) await orca.storage.delete(k)
     const now = Date.now()
     const label = maskKey(key)
     await orca.storage.set('dsLabel', label as never)
@@ -499,7 +509,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     orca.panels.post('report.changed', { at: now })
     detach(updateStatusBar())
     return { ok: true as const, label }
-  })
+  }))
 
   orca.panels.handle('deepseek.test', async () => {
     if (!(await orca.secrets.get(DS_KEY))) return { ok: false as const, error: 'No DeepSeek key saved.' }
@@ -509,14 +519,13 @@ export default function activate(orca: OrcaWorkerApi): void {
     return meta.error ? { ok: false as const, error: meta.error } : { ok: true as const }
   })
 
-  orca.panels.handle('deepseek.clear', async () => {
-    dsEpoch++
+  orca.panels.handle('deepseek.clear', () => withDeepSeekLock(async () => {
     await orca.secrets.delete(DS_KEY)
     for (const k of DS_STORE) await orca.storage.delete(k)
     orca.panels.post('report.changed', { at: Date.now() })
     detach(updateStatusBar())
     return { ok: true as const }
-  })
+  }))
 
   orca.panels.handle('status.get', () => status())
 

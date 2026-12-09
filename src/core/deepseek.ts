@@ -46,6 +46,7 @@ const KEEP_DAYS = 14
 const MIN_SPAN_MS = 12 * 3_600_000
 
 const num = (v: unknown): number | null => {
+  if (typeof v === 'string' && !v.trim()) return null
   const n = typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : NaN
   return Number.isFinite(n) ? n : null
 }
@@ -61,6 +62,9 @@ export function parseBalance(body: unknown): DeepSeekAccount {
     const total = num(raw?.total_balance)
     if (typeof raw?.currency !== 'string' || total === null) continue
     balances.push({ currency: raw.currency, total, granted: num(raw.granted_balance) ?? 0, toppedUp: num(raw.topped_up_balance) ?? 0 })
+  }
+  if (b.balance_infos.length > 0 && balances.length === 0) {
+    throw new DeepSeekError('bad_response', 200, 'DeepSeek /user/balance returned an unexpected body')
   }
   return { available: b.is_available, balances }
 }

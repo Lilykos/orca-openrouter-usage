@@ -489,6 +489,40 @@ test('refreshes read the DeepSeek balance, and its failures do not fail the refr
   assert.ok(view.error?.includes('DeepSeek had a problem'))
 })
 
+test('reconnecting the same DeepSeek key preserves its history', async () => {
+  const { host, worker } = await connected()
+  const ds = { total: '12' }
+  await withFetch(withDeepSeek(ds), () => worker.request('deepseek.save', { apiKey: DS }))
+  ds.total = '10'
+  await withFetch(withDeepSeek(ds), () => worker.request('deepseek.test'))
+  const before = host.data().storage.dsDays
+  await withFetch(withDeepSeek(ds), () => worker.request('deepseek.save', { apiKey: DS }))
+  assert.deepEqual(host.data().storage.dsDays, before)
+})
+
+test('clearing DeepSeek waits for an in-flight balance update and removes its data', async () => {
+  const { host, worker } = await connected()
+  await withFetch(withDeepSeek({ total: '12' }), () => worker.request('deepseek.save', { apiKey: DS }))
+  let release!: () => void
+  let started!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  const entered = new Promise<void>((resolve) => { started = resolve })
+  const base = withDeepSeek({ total: '10' })
+  await withFetch((async (input, init) => {
+    if (new URL(String(input)).host === 'api.deepseek.com') { started(); await gate }
+    return base(input, init)
+  }) as typeof fetch, async () => {
+    const refresh = worker.request('deepseek.test')
+    await entered
+    const clear = worker.request('deepseek.clear')
+    release()
+    await Promise.all([refresh, clear])
+  })
+  assert.equal(host.data().secrets.deepseekKey, undefined)
+  assert.equal(host.data().storage.dsDays, undefined)
+  assert.equal(await worker.request('deepseek.get'), null)
+})
+
 test('removing the DeepSeek key forgets the key and everything read with it', async () => {
   const { host, worker } = await connected()
   await withFetch(withDeepSeek({ total: '5' }), () => worker.request('deepseek.save', { apiKey: DS }))

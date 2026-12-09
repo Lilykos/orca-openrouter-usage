@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Add provider icons and a banner Settings control, and use consistent Disconnect actions for both accounts.
+- Keep DeepSeek history when reconnecting the same key, and serialize balance updates and account changes to prevent overlapping operations from corrupting or restoring old data.
+- Reject malformed balance responses instead of treating blank amounts as zero. Handle empty OpenRouter retry headers and invalid credit totals safely.
+
 ## 1.5.6
 
 - **The orca in Orca's sidebar tab.** The panel's icon in the right sidebar is now the logo (a leaping orca whose tail forks into three connectors with nodes) instead of the generic gauge. It is drawn in Orca's theme colour, so it suits light and dark.

@@ -8,7 +8,7 @@ export const DAY_MS = 86_400_000
 export const utcDay = (t: number): string => new Date(t).toISOString().slice(0, 10)
 
 /** Midnight UTC at the start of a 'YYYY-MM-DD' date, as ms. */
-const startOfDay = (day: string): number => Date.parse(day + 'T00:00:00Z')
+export const startOfDay = (day: string): number => Date.parse(day + 'T00:00:00Z')
 
 /** The UTC date `n` days after `day` (before it when `n` is negative). */
 export const addDays = (day: string, n: number): string => new Date(startOfDay(day) + n * DAY_MS).toISOString().slice(0, 10)

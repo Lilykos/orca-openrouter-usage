@@ -90,19 +90,49 @@ const CACHE_KEYS = keysIn('cache')
 const ACCOUNT_KEYS = keysIn('account')
 const DS_STORE = keysIn('deepseek')
 
-const DEFAULT_SETTINGS: Settings = {
-  refreshMinutes: 5,
-  lowBalanceUsd: 5,
-  dailyBudgetUsd: 0,
-  monthlyBudgetUsd: 0,
-  notifications: true,
-  statusBar: true,
-  includeByok: true,
-  bannerColor: 'purple',
-  bannerVivid: false,
+/**
+ * The one description of every user setting: its default and the values it accepts.
+ *
+ * `readSettings` and `applySettings` both walk this table, so a bound or default lives here once and
+ * cannot drift between the two. `orca-plugin.json` cannot import TypeScript, so the manifest keeps
+ * its own copy; `worker.test.ts` compares the two and fails on any drift. Adding a setting means:
+ * add it to `Settings` (src/protocol.ts), add it here, then add it to the manifest.
+ */
+type NumberSetting = { kind: 'number'; default: number; min: number; max: number; integer: boolean }
+type BooleanSetting = { kind: 'boolean'; default: boolean }
+type EnumSetting = { kind: 'enum'; default: BannerColor; values: readonly BannerColor[] }
+
+type SettingSchema = {
+  [K in keyof Settings]: Settings[K] extends boolean
+    ? BooleanSetting
+    : Settings[K] extends number
+      ? NumberSetting
+      : EnumSetting
 }
 
-const BANNER_COLORS: readonly BannerColor[] = ['purple', 'gold', 'teal', 'rose', 'graphite']
+const numSetting = (value: number, min: number, max: number, integer = false): NumberSetting => ({ kind: 'number', default: value, min, max, integer })
+const boolSetting = (value: boolean): BooleanSetting => ({ kind: 'boolean', default: value })
+const enumSetting = (value: BannerColor, values: readonly BannerColor[]): EnumSetting => ({ kind: 'enum', default: value, values })
+
+export const SETTINGS_SCHEMA = {
+  refreshMinutes: numSetting(5, 1, 120, true),
+  lowBalanceUsd: numSetting(5, 0, 1_000_000),
+  dailyBudgetUsd: numSetting(0, 0, 1_000_000),
+  monthlyBudgetUsd: numSetting(0, 0, 1_000_000),
+  notifications: boolSetting(true),
+  statusBar: boolSetting(true),
+  includeByok: boolSetting(true),
+  bannerColor: enumSetting('purple', ['purple', 'gold', 'teal', 'rose', 'graphite']),
+  bannerVivid: boolSetting(false),
+} satisfies SettingSchema
+
+const SETTING_KEYS = Object.keys(SETTINGS_SCHEMA) as (keyof Settings)[]
+
+/** Builds a full Settings object from the schema keys, keeping the one runtime cast in one place. */
+const settingsFrom = (get: (key: keyof Settings) => unknown): Settings =>
+  Object.fromEntries(SETTING_KEYS.map((key) => [key, get(key)])) as unknown as Settings
+
+export const DEFAULT_SETTINGS: Settings = settingsFrom((key) => SETTINGS_SCHEMA[key].default)
 
 // Plain-English reasons for the failures a person can actually act on.
 function describeError(e: unknown): string {
@@ -130,6 +160,21 @@ const errCode = (e: unknown, cls: typeof OpenRouterError | typeof DeepSeekError)
 
 const clampNumber = (v: unknown, min: number, max: number, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback
+
+/** Coerces one raw value using its schema entry: wrong type or out of range becomes `fallback`. */
+function coerceSetting<K extends keyof Settings>(key: K, raw: unknown, fallback: Settings[K]): Settings[K] {
+  const spec = SETTINGS_SCHEMA[key]
+  switch (spec.kind) {
+    case 'number': {
+      const n = clampNumber(raw, spec.min, spec.max, fallback as number)
+      return (spec.integer ? Math.round(n) : n) as Settings[K]
+    }
+    case 'boolean':
+      return (typeof raw === 'boolean' ? raw : fallback) as Settings[K]
+    case 'enum':
+      return (spec.values.includes(raw as BannerColor) ? raw : fallback) as Settings[K]
+  }
+}
 
 const usd = (n: number): string => `$${n.toFixed(2)}`
 /** A restart re-reads an account only when its last reading is older than this, so a quick restart is cheap. */
@@ -202,18 +247,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   async function readSettings(): Promise<Settings> {
     const raw = (await orca.settings.get()) as Record<string, unknown>
-    const bool = (k: keyof Settings): boolean => (typeof raw[k] === 'boolean' ? (raw[k] as boolean) : (DEFAULT_SETTINGS[k] as boolean))
-    return {
-      refreshMinutes: Math.round(clampNumber(raw.refreshMinutes, 1, 120, DEFAULT_SETTINGS.refreshMinutes)),
-      lowBalanceUsd: clampNumber(raw.lowBalanceUsd, 0, 1_000_000, DEFAULT_SETTINGS.lowBalanceUsd),
-      dailyBudgetUsd: clampNumber(raw.dailyBudgetUsd, 0, 1_000_000, DEFAULT_SETTINGS.dailyBudgetUsd),
-      monthlyBudgetUsd: clampNumber(raw.monthlyBudgetUsd, 0, 1_000_000, DEFAULT_SETTINGS.monthlyBudgetUsd),
-      notifications: bool('notifications'),
-      statusBar: bool('statusBar'),
-      includeByok: bool('includeByok'),
-      bannerColor: BANNER_COLORS.includes(raw.bannerColor as BannerColor) ? (raw.bannerColor as BannerColor) : DEFAULT_SETTINGS.bannerColor,
-      bannerVivid: bool('bannerVivid'),
-    }
+    return settingsFrom((key) => coerceSetting(key, raw[key], DEFAULT_SETTINGS[key]))
   }
 
   // The status bar holds one item; the manifest declares its id, so it is never repeated per call.
@@ -713,16 +747,10 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   async function applySettings(patch: Partial<Settings>): Promise<Settings> {
     const current = await readSettings()
-    const next: Settings = { ...current }
-    if (patch.refreshMinutes !== undefined) next.refreshMinutes = Math.round(clampNumber(patch.refreshMinutes, 1, 120, next.refreshMinutes))
-    if (patch.lowBalanceUsd !== undefined) next.lowBalanceUsd = clampNumber(patch.lowBalanceUsd, 0, 1_000_000, next.lowBalanceUsd)
-    if (patch.dailyBudgetUsd !== undefined) next.dailyBudgetUsd = clampNumber(patch.dailyBudgetUsd, 0, 1_000_000, next.dailyBudgetUsd)
-    if (patch.monthlyBudgetUsd !== undefined) next.monthlyBudgetUsd = clampNumber(patch.monthlyBudgetUsd, 0, 1_000_000, next.monthlyBudgetUsd)
-    if (typeof patch.notifications === 'boolean') next.notifications = patch.notifications
-    if (typeof patch.statusBar === 'boolean') next.statusBar = patch.statusBar
-    if (typeof patch.includeByok === 'boolean') next.includeByok = patch.includeByok
-    if (patch.bannerColor !== undefined && BANNER_COLORS.includes(patch.bannerColor)) next.bannerColor = patch.bannerColor
-    if (typeof patch.bannerVivid === 'boolean') next.bannerVivid = patch.bannerVivid
+    // Only keys the patch actually mentions are coerced; absent ones keep their current value.
+    const next = settingsFrom((key) =>
+      patch[key] === undefined ? current[key] : coerceSetting(key, patch[key], current[key]),
+    )
     const changed = (Object.keys(next) as (keyof Settings)[]).filter((k) => next[k] !== current[k])
     for (const k of changed) await orca.settings.set(k, next[k])
     // Alerts re-arm only when a threshold they depend on changed.

@@ -249,6 +249,50 @@ test('banner colour and vivid default to purple and quiet, save valid choices an
   assert.equal((await get()).bannerColor, 'gold')
 })
 
+// orca-plugin.json cannot import TypeScript, so this test is the only guard against the manifest and
+// worker.ts drifting apart. A new setting must land in Settings (protocol.ts), SETTINGS_SCHEMA and
+// the manifest, or the failure below names it.
+test('the manifest settings and the worker schema share keys, defaults, bounds and enum', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')) as {
+    contributes: {
+      settings: {
+        key: string
+        type: string
+        default: unknown
+        minimum?: number
+        maximum?: number
+        enum?: string[]
+      }[]
+    }
+  }
+  const entries = manifest.contributes.settings
+  const schemaKeys = Object.keys(main.SETTINGS_SCHEMA) as (keyof Settings)[]
+  const manifestKeys = entries.map((entry) => entry.key)
+  const extra = manifestKeys.filter((key) => !schemaKeys.includes(key as keyof Settings))
+  const missing = schemaKeys.filter((key) => !manifestKeys.includes(key))
+  assert.deepEqual(extra, [], `orca-plugin.json settings missing from worker SETTINGS_SCHEMA: ${extra.join(', ')}`)
+  assert.deepEqual(missing, [], `worker settings missing from orca-plugin.json: ${missing.join(', ')}`)
+
+  for (const entry of entries) {
+    const key = entry.key as keyof Settings
+    const spec = main.SETTINGS_SCHEMA[key]
+    assert.deepEqual(entry.default, spec.default, `default for ${entry.key} differs between orca-plugin.json and SETTINGS_SCHEMA`)
+    assert.deepEqual(main.DEFAULT_SETTINGS[key], spec.default, `DEFAULT_SETTINGS.${entry.key} differs from SETTINGS_SCHEMA`)
+    if (spec.kind === 'number') {
+      assert.equal(entry.type, spec.integer ? 'integer' : 'number', `type for ${entry.key}`)
+      assert.equal(entry.minimum, spec.min, `minimum for ${entry.key} differs between orca-plugin.json and SETTINGS_SCHEMA`)
+      if (entry.maximum !== undefined) {
+        assert.equal(entry.maximum, spec.max, `maximum for ${entry.key} differs between orca-plugin.json and SETTINGS_SCHEMA`)
+      }
+    } else if (spec.kind === 'boolean') {
+      assert.equal(entry.type, 'boolean', `type for ${entry.key}`)
+    } else {
+      assert.equal(entry.type, 'string', `type for ${entry.key}`)
+      assert.deepEqual(entry.enum, spec.values, `enum for ${entry.key} differs between orca-plugin.json and SETTINGS_SCHEMA`)
+    }
+  }
+})
+
 test('the status bar shows what was spent today, with each account in the tooltip', async () => {
   const { host, worker } = await connected()
   const report = (await worker.request('report.get', QUERY)) as Report

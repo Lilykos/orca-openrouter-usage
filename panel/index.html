@@ -1321,6 +1321,15 @@ function deepSeekSettingsHtml() {
 function settingsHtml() {
   const st = state.status || {};
   const s = state.settings;
+  // Sources of truth for the settings rows below, so none of them drifts silently:
+  // - src/worker.ts SETTINGS_SCHEMA: defaults, bounds and the banner-colour enum (the worker clamps
+  //   every value against it, whatever the panel sends).
+  // - src/protocol.ts Settings: the field names and types shared with the worker.
+  // - orca-plugin.json contributes.settings: the host's copy of keys, defaults and enum; the sync
+  //   test in src/worker.test.ts fails if it disagrees with the schema.
+  // The min/max attributes on the inputs only guide typing; the worker's clamp is authoritative.
+  // If a report-embedded setting is added here, add it to the refetch list in saveSetting below
+  // (includeByok | monthlyBudgetUsd | lowBalanceUsd) so the report reloads after it changes.
   const row = (t, d, ctl, dis) => `<div class="srow${dis ? ' dis' : ''}"><div><div class="t">${t}</div>${d ? `<div class="d">${d}</div>` : ''}</div>${ctl}</div>`;
   const num = (key, label, pre, suf, attrs) => `<label class="num">${pre || ''}<input type="number" inputmode="decimal" ${attrs} value="${esc(s[key])}" aria-label="${esc(label)}" data-set="${key}" data-fk="set:${key}">${suf || ''}</label>`;
   const sw = (key, label) => `<input type="checkbox" class="switch" role="switch" aria-label="${esc(label)}" data-set="${key}" data-fk="set:${key}"${s[key] ? ' checked' : ''}>`;

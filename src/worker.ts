@@ -119,7 +119,12 @@ export default function activate(orca: OrcaWorkerApi): void {
   async function wipe(keys: readonly StoreKey[]): Promise<void> {
     for (const k of keys) await store.delete(k)
   }
-  const wipeCaches = (): Promise<void> => wipe(CACHE_KEYS)
+  const wipeCaches = async (): Promise<void> => {
+    await wipe(CACHE_KEYS)
+    // Legacy key from the pre-#10 intraday snapshot pipeline, absent from the registry: installs
+    // predating its removal still hold it, so clear it alongside the caches.
+    await orca.storage.delete('snapshots')
+  }
   const wipeAccount = (): Promise<void> => wipe(ACCOUNT_KEYS)
 
   // Runs queued work one task at a time: each waits for the one before it, and a failure is kept

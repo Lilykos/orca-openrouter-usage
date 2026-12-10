@@ -124,6 +124,7 @@ orca plugin dev watch . --check --shot .orca/shots --json
 orca plugin test .          # unit tests (needs the Orca CLI)
 node scripts/check-panel.mjs # panel renders, click-through, HTML-injection and image checks (needs Chrome)
 ./scripts/media/render.sh    # regenerates images/ from scripts/media/*.html
+node scripts/media/panel-icon.mjs # prints the panel icon path; paste it into orca-plugin.json when the logo changes
 ```
 
 ## Licence

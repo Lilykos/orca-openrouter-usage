@@ -1,9 +1,20 @@
 #!/bin/sh
 # Regenerates images/*.png from scripts/media/*.html with headless Chrome. Run from the repo root.
+#
+# The panel icon is generated too: `node scripts/media/panel-icon.mjs` prints the SVG path for
+# orca-plugin.json's contributes.panels[usage].icon.path. The logo lives in three places and they change
+# together: images/logo.svg (README), the inline copy in icon.html (-> images/icon.png) and the BODY
+# path in panel-icon.mjs. The guard below stops the run if the manifest was not updated.
+#
+# images/social-preview.png is the GitHub social card source (uploaded in the repository's settings,
+# not referenced by the manifest or README); keep it in step with the cover.
 CH="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 shot() { "$CH" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --virtual-time-budget=8000 "$@" >/dev/null 2>&1; }
+ICON="$(node scripts/media/panel-icon.mjs)" || exit 1
+grep -qF "$ICON" orca-plugin.json || { echo "panel icon drift: run scripts/media/panel-icon.mjs and paste its output into orca-plugin.json" >&2; exit 1; }
 R="file://$PWD/scripts/media"
 shot --window-size=1600,1000 --screenshot=images/cover.png "$R/cover.html"
+# GitHub's social card, uploaded server-side; no manifest or README entry.
 shot --window-size=1280,640 --screenshot=images/social-preview.png "$R/social.html"
 shot --default-background-color=00000000 --window-size=256,256 --screenshot=images/icon.png "$R/icon.html"
 shot --window-size=1600,1000 --screenshot=images/screenshot-overview.png "$R/shot.html?t=Credits%2C%20budget%20and%20warnings&c=Your%20credits%20in%20the%20colour%20you%20pick%2C%20closable%20warnings%2C%20and%20today%20and%20this%20month%20against%20your%20budget.&h=dark,banner=gold,vivid,budget,nohint"

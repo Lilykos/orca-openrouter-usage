@@ -22,6 +22,8 @@ jobs:
     name: Unit tests and typecheck
     runs-on: ubuntu-latest
     env:
+      # NOTE: first verified by a real runner run after this landed; until then the Linux
+      # install path is checked against the release asset, not an executed CI run.
       # The Orca CLI supplies orca/testing, the typings tsconfig extends and plugin validate.
       # There is no npm package, so CI installs the public Linux release. Pin one version so runs
       # are reproducible; update both values together (the deb is large, so verify the hash):

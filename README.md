@@ -137,6 +137,7 @@ node scripts/check-panel.mjs          # panel renders, click-through, HTML-injec
 
 # listing images
 ./scripts/media/render.sh             # regenerates images/ from scripts/media/*.html
+node scripts/media/panel-icon.mjs     # prints the panel icon path; paste it into orca-plugin.json when the logo changes
 ```
 
 ## Licence

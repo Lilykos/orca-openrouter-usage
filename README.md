@@ -80,7 +80,7 @@ orca plugin install Lilykos/orca-openrouter-usage
 
 Orca shows what the plugin is allowed to do and asks you to approve it.
 
-Existing marketplace installs update through Orca's marketplace after its catalog indexes the new release. The plugin has requested the same four permissions — storage, secrets, settings and notifications — since 1.0.0, so no release adds capabilities. Orca may still ask you to review what is new when the plugin's settings change, such as the banner colour and Vivid switch (1.3.0), the status bar's click action and the optional DeepSeek key (1.4.0), and provider icons with a banner control in Settings (1.6.0). This holds for every release through 1.6.0, and your key and settings stay with the existing install.
+Existing marketplace installs update through Orca's marketplace after its catalog indexes the new release. The plugin has requested the same four permissions — storage, secrets, settings and notifications — since 1.0.0, so no release adds capabilities. Orca may still ask you to review what is new when the plugin's settings change, such as the banner colour and Vivid switch (1.3.0), the status bar's click action and the optional DeepSeek key (1.4.0), and provider icons with a banner control in Settings (1.6.0). Version 1.7.0 adds no settings or capabilities; it fixes background refresh for DeepSeek-only accounts, unifies money formatting, and removes unused stored history on the next cache wipe. Your key and settings stay with the existing install.
 
 ## Setup
 

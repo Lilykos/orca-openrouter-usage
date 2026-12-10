@@ -1,8 +1,16 @@
 # Changelog
 
-## 1.6.0
+## 1.7.0
 
-- Remove two report fields nothing read (`models[].series` and `intraday`) and the balance-snapshot store that fed the latter, so refreshes write less to storage. No visible change.
+A structural cleanup release. No new permissions and no settings or visible workflow changes.
+
+- **DeepSeek-only accounts now refresh in the background.** Previously, a DeepSeek key without an OpenRouter key only updated when the panel was used; the timer and startup now refresh whichever account is configured, with the same low-balance alert and panel update.
+- **Money reads the same everywhere.** Status-bar, tooltip and notification amounts now use the panel's grouping and sub-cent precision, so `$1,234.50` no longer appears as `$1234.50` outside the panel.
+- Refreshes write less to storage: the unused intraday snapshot history is no longer saved, and old installs have that legacy data cleared on the next cache wipe.
+- Internal report, worker, provider and panel code was consolidated behind shared date, formatting, storage, settings, alert, status-bar and refresh services. Behaviour and exported CSVs remain unchanged.
+- Coverage now runs in GitHub Actions as well as locally: panel rendering checks, all unit tests, TypeScript and manifest validation. The checks also guard the version, panel icon and README image references against drift.
+
+## 1.6.0
 - Add provider icons and a banner Settings control, and use consistent Disconnect actions for both accounts.
 - Keep DeepSeek history when reconnecting the same key, and serialize balance updates and account changes to prevent overlapping operations from corrupting or restoring old data.
 - Reject malformed balance responses instead of treating blank amounts as zero. Handle empty OpenRouter retry headers and invalid credit totals safely.

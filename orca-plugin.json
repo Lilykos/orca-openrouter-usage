@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "openrouter-usage",
   "name": "OpenRouter Usage",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Track OpenRouter credits and runway in your Orca sidebar: spend and tokens by day, model and token mix, a 26-week activity heatmap, spend and limits per API key, spend by agent, budgets with closable warnings, CSV exports and today's spend in the status bar. Add an optional DeepSeek key to see its balance, today's spend and days left beside OpenRouter's; read-only, and your keys stay in Orca's encrypted secret store.",
   "author": {
     "name": "Lilykos",
@@ -25,13 +25,13 @@
     },
     {
       "path": "images/screenshot-models.png",
-      "alt": "A selected day, Mon, Nov 23: the chart dims the other bars while Models and Token mix show that day's $0.96, its six models and 2M tokens",
+      "alt": "A selected day, Mon, Dec 7: the chart dims the other bars while Models and Token mix show that day's $0.96, its six models and 2M tokens",
       "caption": "A day, its models, its tokens",
       "theme": "dark"
     },
     {
       "path": "images/screenshot-ledger.png",
-      "alt": "Token mix as four numbers (cached and uncached prompt, completion, reasoning) with 61% cache hit, above a 26-week activity heatmap totalling $52.94",
+      "alt": "Token mix over the last 30 days: four numbers with 61% cache hit, above a 26-week heatmap totalling $52.94",
       "caption": "Token mix and 26 weeks of activity",
       "theme": "dark"
     },

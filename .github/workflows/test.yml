@@ -1,17 +1,54 @@
-name: panel checks
+name: checks
 
 on: [push, pull_request, workflow_dispatch]
 
 jobs:
   panel:
+    name: Panel and images
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Chrome is preinstalled on GitHub's Ubuntu runners.
+      # Chrome is preinstalled on GitHub's Ubuntu runners. Strict mode fails if it is ever missing
+      # instead of exiting 2 and letting the run look green without the rendering checks.
       - name: Check the panel and listing images
+        env:
+          PANEL_CHECKS_STRICT: 1
         run: node scripts/check-panel.mjs
-      # The unit tests import `orca/testing`, which only the Orca CLI provides, so they run locally:
-      #   orca plugin test .
+
+  unit:
+    name: Unit tests and typecheck
+    runs-on: ubuntu-latest
+    env:
+      # The Orca CLI supplies orca/testing, the typings tsconfig extends and plugin validate.
+      # There is no npm package, so CI installs the public Linux release. Pin one version so runs
+      # are reproducible; update both values together (the deb is large, so verify the hash):
+      #   gh release download v<version> --repo stablyai/orca --pattern 'orca-ide_*_amd64.deb'
+      #   sha256sum orca-ide_<version>_amd64.deb
+      ORCA_VERSION: 1.4.302
+      ORCA_DEB_SHA256: 3996f0802fdd110f07038727de640d77abbffa91a6770c17424456f1dd882c03
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the Orca CLI
+        run: |
+          set -euo pipefail
+          deb="orca-ide_${ORCA_VERSION}_amd64.deb"
+          curl -fsSLo "$deb" "https://github.com/stablyai/orca/releases/download/v${ORCA_VERSION}/${deb}"
+          echo "${ORCA_DEB_SHA256}  ${deb}" | sha256sum -c -
+          sudo apt-get update
+          sudo apt-get install -y "./${deb}"
+          # On Linux the CLI is `orca-ide`, because GNOME's screen reader owns `orca`.
+          orca-ide --version
+      - name: Write the typings tsconfig extends
+        run: orca-ide plugin types .
+      - name: Typecheck
+        run: npx -y -p typescript@5.6 tsc -p . --noEmit
+      - name: Unit tests
+        run: orca-ide plugin test .
+      - name: Validate the plugin
+        run: orca-ide plugin validate .

@@ -1,10 +1,15 @@
 #!/usr/bin/env node
-// Regression checks for panel/index.html and the listing images. Needs Node 18+ and Chrome/Chromium
-// (set CHROME to its path if it is not found). Run from the repo root: node scripts/check-panel.mjs
+// Regression checks for panel/index.html and the listing images. Needs Node 18+ (CI pins 22) and
+// Chrome/Chromium (set CHROME to its path if it is not found). Run from the repo root:
+// node scripts/check-panel.mjs
 //
 // It checks: the inline script parses; every tab and state renders its expected text; no NaN /
 // Infinity / undefined leaks into the visible text; hostile model and key names are escaped (HTML
 // injection); and the images in the manifest meet Orca's size limits.
+//
+// Without Chrome the rendering checks are skipped and the script exits 2, so a local run is honest
+// about what it did not test. Set PANEL_CHECKS_STRICT=1 to make a missing Chrome a failure instead;
+// the CI workflow sets it.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -68,7 +73,13 @@ section('Script')
 
 const chrome = findChrome()
 if (!chrome) {
-  console.log('\nChrome/Chromium not found: skipped the rendering checks (set CHROME).')
+  const strict = /^(?:1|true|yes)$/i.test(process.env.PANEL_CHECKS_STRICT ?? '')
+  console.log(`\nChrome/Chromium not found: the rendering checks did not run (set CHROME).`)
+  if (strict) {
+    console.log('PANEL_CHECKS_STRICT is set, so this is a failure.')
+    process.exit(1)
+  }
+  console.log('Exiting 2 because PANEL_CHECKS_STRICT is not set; set it to require these checks.')
   process.exit(failures ? 1 : 2)
 }
 

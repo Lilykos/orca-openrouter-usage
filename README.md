@@ -10,7 +10,7 @@
 **Credits, spend and runway for [OpenRouter](https://openrouter.ai), in your [Orca](https://orca.dev) sidebar.**
 
 [![Release](https://img.shields.io/github/v/release/Lilykos/orca-openrouter-usage?color=7c6cf2)](https://github.com/Lilykos/orca-openrouter-usage/releases)
-[![Panel checks](https://github.com/Lilykos/orca-openrouter-usage/actions/workflows/test.yml/badge.svg)](https://github.com/Lilykos/orca-openrouter-usage/actions/workflows/test.yml)
+[![Checks](https://github.com/Lilykos/orca-openrouter-usage/actions/workflows/test.yml/badge.svg)](https://github.com/Lilykos/orca-openrouter-usage/actions/workflows/test.yml)
 [![Orca](https://img.shields.io/badge/Orca-1.4.274%2B-7c6cf2)](https://orca.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7c6cf2)](LICENSE)
 
@@ -139,6 +139,15 @@ node scripts/check-panel.mjs          # panel renders, click-through, HTML-injec
 ./scripts/media/render.sh             # regenerates images/ from scripts/media/*.html
 node scripts/media/panel-icon.mjs     # prints the panel icon path; paste it into orca-plugin.json when the logo changes
 ```
+
+### Checks in CI
+
+GitHub Actions (`.github/workflows/test.yml`) runs the same gate on Ubuntu with Node 22:
+
+- **Panel and images** runs `node scripts/check-panel.mjs` with `PANEL_CHECKS_STRICT=1`. Without that variable a missing Chrome exits 2 and skips the rendering checks; with it the job fails instead, so the badge cannot go green on an unrendered panel.
+- **Unit tests and typecheck** installs the pinned Orca CLI from the public Linux release (there is no npm package), then runs `orca plugin types .`, `npx -y -p typescript@5.6 tsc -p . --noEmit`, `orca plugin test .` and `orca plugin validate .`.
+
+The CLI version and the `.deb` SHA-256 are pinned at the top of the `unit` job; bump both after an Orca upgrade. The `.orca/types` typings are generated on every run and never committed, so CI typechecks against the pinned Orca, not a vendored copy.
 
 ## Licence
 
